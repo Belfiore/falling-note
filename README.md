@@ -1,53 +1,62 @@
 # Falling Note
 
-A falling-note piano rhythm game in a single HTML file. Notes fall onto a hit line,
-you trigger them with letter keys, and the game plays each note's real pitch on a
-synthesised piano. You are performing the song, not tapping along to a recording.
+A piano you type. Words fall toward a hit line; you type them, and every keystroke
+comes out as a musically correct piano note at that note's real pitch. Most people
+cannot play piano. Almost everyone can type. Your existing typing fluency becomes
+musical fluency.
 
 ## Run it
 
 Double-click `falling-note.html`. That is the whole install.
 
-No build step, no server, no accounts, no network at runtime. Everything (including
-the piano itself) is synthesised in the Web Audio API, so the file works offline
-from disk, forever. All progress lives in your browser's localStorage and can be
-exported and re-imported as JSON from Settings.
+No build step, no server, no accounts, no network at runtime. The piano itself is
+synthesised in the Web Audio API, so the file works offline from disk, forever. All
+progress lives in your browser's localStorage and can be exported and re-imported
+as JSON from Settings.
 
-## Playing
+## How it plays
 
-- Lanes are letter keys: `S D F J K L` on six lanes, `D F J K` on four (remappable).
-- `Shift` is a sustain pedal. `Esc` pauses. `R` restarts. `?` shows all shortcuts.
-- Hold notes sustain for as long as you actually hold the key, and release with a
-  damper envelope when you let go.
-- Accuracy shapes the sound: perfect hits ring out bright, weak hits sit back, and
-  misses come out as a muted thud (configurable in Settings). Combos open up the
-  backing filter, add reverb, and layer shimmer voices.
-- First run walks you through latency calibration. Bluetooth audio adds real delay;
-  the calibration absorbs it, for judgement and visuals both.
+- Each group of melody notes becomes a real English word of the same length. Typing
+  the word plays those notes, in order, at their own pitches.
+- Only the FIRST letter of each word is timed against the music. Every letter after
+  that fires the moment you press it: the backing stays on the grid, the melody
+  floats over it. That is rubato, and it is what pianists actually do.
+- Rhythm Assist (on by default) quantizes your keystrokes to the grid, so even
+  erratic typing comes out musical. Turn it off in Settings for full rubato.
+- Wrong letters never break the word or the song: the note plays muted, you hear
+  the flub, and you carry on. Run out of time and the leftover notes play as a soft
+  ornament instead of a hole in the melody.
+- Hold the last key of a word when its note is long: the note sustains until you
+  let go. `Shift` is a sustain pedal. On Expert, capital letters are accidentals
+  and want `Shift` too.
+- First run: a 30-second typing test picks your starting difficulty, then latency
+  calibration, then a short guided run. Difficulties are labelled with the WPM they
+  actually demand.
 
 ## Getting songs in
 
 Three bundled public-domain charts: Ode to Joy, Korobeiniki, Fur Elise.
-Everything else you import yourself:
 
 - **MIDI**: drop any format 0/1 `.mid` file in the importer. The likely melody
   track is auto-ranked; audition and override before importing.
-- **Virtual Piano sheets**: paste letter sheets (`t y u [8u] o | p`) straight in.
-  Lowercase letters are notes, capitals are sharps, `[ ]` is a chord, spaces are
-  gaps, `|` is a bar line. Live preview as you type.
-
-The in-app "Where do I find songs?" tab explains both formats with examples.
+- **Virtual Piano sheets**: paste letter sheets straight in, live preview included.
+- **Lyric mode**: on the song setup screen, paste any text (lyrics, a poem) and you
+  will type that instead of dictionary words while the melody bends around it.
 
 ## Tech notes
 
-- Vanilla JS, Canvas 2D, Web Audio. No dependencies, no WebGL, no fonts loaded.
-- All musical timing derives from `AudioContext.currentTime`; visuals recompute the
-  playhead from the audio clock every frame and can never drift.
-- The piano voice is five inharmonic partials with pitch-dependent stiffness and
-  decay, a velocity-tracked hammer transient, per-pitch stereo placement, and a
-  damper release. Velocity changes timbre, not just volume.
-- A performance ladder degrades effects (bloom, particles, trails) under 50fps so
-  timing always wins over looks.
+- One self-contained HTML file. Vanilla JS, Canvas 2D, Web Audio. No dependencies,
+  no WebGL, no fonts loaded.
+- All musical timing derives from `AudioContext.currentTime`; the visual playhead
+  is recomputed from the audio clock every frame and can never drift.
+- Letter matching uses `event.key`, so AZERTY, QWERTZ, Dvorak and Colemak all work;
+  the painted on-screen keyboard is relabelled via layout detection or a manual
+  picker in Settings.
+- The piano voice: five inharmonic partials with pitch-dependent stiffness and
+  decay, a velocity-tracked hammer transient, per-pitch stereo placement, damper
+  release. Velocity changes timbre, not just volume.
+- A ~3,200 word bank, binned by length, scored for hand alternation, row locality,
+  and keyboard-direction correlation with the melody's contour.
 
 ## License
 

@@ -1,4 +1,15 @@
 <!DOCTYPE html>
+<!--
+Most people cannot play piano. Almost everyone can type. Typing is already a
+rhythmic, fluent, ten-finger motor skill that people are unconsciously good at.
+
+If every keystroke produces a musically correct note, the player's existing typing
+fluency BECOMES musical fluency. They are not learning an instrument. They are
+using a skill they already have and hearing it come out as piano.
+
+When a design decision is ambiguous, choose the option that makes a competent typist
+with zero musical training sound good.
+-->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -158,9 +169,9 @@ textarea#vpText{width:100%;min-height:150px;font-family:ui-monospace,Menlo,monos
 <main id="screens">
 
 <section class="screen active" id="scr-splash">
-  <div class="overline">A piano you catch</div>
+  <div class="overline">A piano you type</div>
   <h1 class="logo">Falling Note</h1>
-  <p class="tagline">Notes fall. You play them. The song is yours to carry.</p>
+  <p class="tagline">Words fall. You type them. Every keystroke comes out as piano.</p>
   <button id="btnPlay" class="btn primary big">Play</button>
   <div class="row">
     <button id="btnFreeplay" class="btn">Freeplay piano</button>
@@ -183,6 +194,17 @@ textarea#vpText{width:100%;min-height:150px;font-family:ui-monospace,Menlo,monos
   </div>
   <div id="songGrid"></div>
   <p class="hint">Arrows move, Enter picks, Esc backs out. Hover or focus a card to hear it.</p>
+</section>
+
+<section class="screen" id="scr-type">
+  <h2>Let's find your speed</h2>
+  <p class="tagline" style="max-width:540px;text-align:center">
+    Type the passage below. Thirty seconds, no pressure; this just picks a starting
+    difficulty that fits your fingers.
+  </p>
+  <div id="ttText" class="panel" style="font-size:19px;line-height:1.8;max-width:640px;font-family:ui-monospace,Menlo,monospace"></div>
+  <p id="ttStats" class="hint">Start typing when ready.</p>
+  <button id="btnTtSkip" class="btn ghost">Skip, I'll pick myself</button>
 </section>
 
 <section class="screen" id="scr-calib">
@@ -263,15 +285,21 @@ textarea#vpText{width:100%;min-height:150px;font-family:ui-monospace,Menlo,monos
   </div>
   <div class="panel">
     <h3>Timing and feel</h3>
-    <div class="frow"><label for="setWindows">Hit windows</label>
+    <div class="frow"><label for="setAssist">Rhythm Assist<span class="sub">Snap keeps every keystroke musical</span></label>
+      <select id="setAssist"><option value="snap" selected>Snap (default)</option><option value="loose">Loose</option><option value="off">Off, full rubato</option></select></div>
+    <div class="frow"><label for="setWindows">First-key windows</label>
       <select id="setWindows"><option value="strict">Strict</option><option value="normal" selected>Normal</option><option value="lenient">Lenient</option></select></div>
-    <div class="frow"><label for="setScroll">Note approach time<span class="sub">Seconds a note takes to fall</span></label><input id="setScroll" type="range" min="8" max="30" value="15"></div>
+    <div class="frow"><label for="setApproach">Word approach time<span class="sub">Seconds a word takes to fall. The biggest accessibility lever here.</span></label>
+      <span class="row"><label class="hint"><input id="setApproachAuto" type="checkbox" checked> auto</label>
+      <input id="setApproach" type="range" min="18" max="45" value="26"></span></div>
+    <div class="frow"><label for="setRelaxed">Relaxed mode<span class="sub">4.5s approach and very wide windows</span></label>
+      <input id="setRelaxed" type="checkbox"></div>
     <div class="frow"><label>Calibration<span class="sub" id="calibReadout"></span></label><button id="btnCalibRerun" class="btn">Re-run</button></div>
   </div>
   <div class="panel">
-    <h3>Key bindings</h3>
-    <div id="bindsGrid"></div>
-    <div class="row" style="justify-content:flex-end;margin-top:8px"><button id="btnBindsReset" class="btn ghost">Reset bindings</button></div>
+    <h3>Keyboard</h3>
+    <div class="frow"><label for="setLayout">On-screen layout<span class="sub">Letter matching works on any layout; this only changes what gets painted</span></label>
+      <select id="setLayout"><option value="auto" selected>Auto-detect</option><option value="qwerty">QWERTY</option><option value="azerty">AZERTY</option><option value="qwertz">QWERTZ</option><option value="dvorak">Dvorak</option><option value="colemak">Colemak</option></select></div>
   </div>
   <div class="panel">
     <h3>Your data</h3>
@@ -295,12 +323,16 @@ textarea#vpText{width:100%;min-height:150px;font-family:ui-monospace,Menlo,monos
 <section class="screen" id="scr-results">
   <div id="resGrade">A</div>
   <div class="stats">
+    <span>WPM<b id="resWpm" style="color:var(--accent)"></b></span>
     <span>Accuracy<b id="resAcc"></b></span>
+    <span>Typing<b id="resTypeAcc"></b></span>
     <span>Score<b id="resScore"></b></span>
-    <span>Max combo<b id="resCombo"></b></span>
+    <span>Combo<b id="resCombo"></b></span>
+    <span>Clean streak<b id="resStreak"></b></span>
   </div>
   <p id="resCounts" class="tagline"></p>
-  <canvas id="resHisto" width="440" height="120"></canvas>
+  <div class="row"><canvas id="resHisto" width="440" height="120"></canvas>
+  <canvas id="resHeat" width="300" height="96" style="background:var(--panel);border:1px solid var(--line);border-radius:12px"></canvas></div>
   <p id="resMean" class="hint"></p>
   <div class="row">
     <button id="btnAgain" class="btn primary big">Play again</button>
@@ -332,10 +364,9 @@ textarea#vpText{width:100%;min-height:150px;font-family:ui-monospace,Menlo,monos
   <div class="sheet">
     <h2>Shortcuts</h2>
     <table>
-      <tr><td><kbd>S D F J K L</kbd></td><td>lanes (default, remappable)</td></tr>
-      <tr><td><kbd>Shift</kbd></td><td>sustain pedal</td></tr>
+      <tr><td><kbd>a</kbd>..<kbd>z</kbd></td><td>type the falling words; first letter locks on</td></tr>
+      <tr><td><kbd>Shift</kbd></td><td>sustain pedal (and sharps on Expert)</td></tr>
       <tr><td><kbd>Esc</kbd></td><td>pause / back</td></tr>
-      <tr><td><kbd>R</kbd></td><td>instant restart</td></tr>
       <tr><td><kbd>Enter</kbd></td><td>select</td></tr>
       <tr><td><kbd>?</kbd></td><td>this panel</td></tr>
     </table>
@@ -381,15 +412,23 @@ const DEFAULT_BINDS = {
 const codeLabel = c => c.replace(/^Key/,'').replace(/^Digit/,'').replace('Space','Spc').replace('Semicolon',';');
 
 const WINDOW_SCALE = { strict:0.75, normal:1, lenient:1.35 };
-const BASE_WIN = { perfect:0.035, great:0.070, good:0.110 };
-function windows(){ const s = WINDOW_SCALE[Save.data.settings.windows]||1;
-  return { perfect:BASE_WIN.perfect*s, great:BASE_WIN.great*s, good:BASE_WIN.good*s }; }
+// wider than the old lane windows on purpose: reading a word before acting is a
+// longer cognitive path than reacting to a shape. Do not tighten these.
+const BASE_WIN = { perfect:0.045, great:0.090, good:0.140 };
+function windows(){
+  if(Save.data.settings.relaxed) return { perfect:0.09, great:0.17, good:0.25 };
+  const s = WINDOW_SCALE[Save.data.settings.windows]||1;
+  return { perfect:BASE_WIN.perfect*s, great:BASE_WIN.great*s, good:BASE_WIN.good*s };
+}
 
+// density limits are keystrokes, calibrated for typing, roughly half the old
+// lane-tapping rates. 70 WPM is 5.8 chars/sec; past that is not hard, it is
+// impossible.
 const DIFFS = {
-  easy:   { label:'Easy',   lanes:4, cap:2.5, chord:1, overhit:false },
-  medium: { label:'Medium', lanes:5, cap:4.5, chord:1, overhit:true  },
-  hard:   { label:'Hard',   lanes:6, cap:7,   chord:2, overhit:true  },
-  expert: { label:'Expert', lanes:6, cap:14,  chord:3, overhit:true  },
+  easy:   { label:'Easy',   maxWordLength:3, targetWPM:18, approachTime:3.2, burstCap:3, meanCap:1.5, chordMax:1, overhit:false, homeRow:true },
+  medium: { label:'Medium', maxWordLength:5, targetWPM:32, approachTime:2.6, burstCap:5, meanCap:2.7, chordMax:2, overhit:true },
+  hard:   { label:'Hard',   maxWordLength:7, targetWPM:50, approachTime:2.2, burstCap:7, meanCap:4.2, chordMax:3, overhit:true },
+  expert: { label:'Expert', maxWordLength:8, targetWPM:70, approachTime:1.8, burstCap:9, meanCap:5.8, chordMax:4, overhit:true, mixedCase:true },
 };
 
 /* ---------------- persistence ---------------- */
@@ -397,22 +436,33 @@ const SAVE_KEY = 'fallingnote.v1';
 const Save = {
   data: null,
   defaults(){ return {
-    settings:{ master:0.9, backing:0.8, miss:'muted', windows:'normal', scroll:1.5, speed:100 },
-    binds: JSON.parse(JSON.stringify(DEFAULT_BINDS)),
+    version:2,
+    settings:{ master:0.9, backing:0.8, miss:'muted', windows:'normal',
+      assist:'snap', layout:'auto', approachOverride:0, relaxed:false, speed:100 },
+    binds: JSON.parse(JSON.stringify(DEFAULT_BINDS)),   // vestigial, kept for rollback safety
     calib:{ audio:0, video:0, done:false },
-    scores:{},            // key: songId|diff -> {best:{acc,grade,score,combo}, hist:[acc..12]}
-    imported:[],          // Song objects
-    flags:{ tutorialDone:false },
+    scores:{},            // key: songId|diff -> {best:{acc,grade,score,combo,wpm}, hist:[acc..12]}
+    legacyScores:{},      // v1 lane-model scores, archived, never mixed
+    imported:[],          // Song objects: raw [beat,dur,pitch] triples, reprocess cleanly
+    profile:{},           // {wpm, acc, diff} from the typing test
+    flags:{ tutorialDone:false, typingTest:false, relaxedOffered:false },
   };},
   load(){
     this.data = this.defaults();
     try{
       const raw = localStorage.getItem(SAVE_KEY);
       if(raw){ const j = JSON.parse(raw);
-        for(const k of ['settings','calib','flags']) Object.assign(this.data[k], j[k]||{});
+        for(const k of ['settings','calib','flags','profile']) Object.assign(this.data[k], j[k]||{});
         if(j.binds) Object.assign(this.data.binds, j.binds);
-        if(j.scores) this.data.scores = j.scores;
         if(Array.isArray(j.imported)) this.data.imported = j.imported;
+        if(!j.version){
+          // v1 save: scores were earned under the lane input model and are not
+          // comparable. Archive, do not mix.
+          this.data.legacyScores = j.scores||{};
+        } else {
+          if(j.scores) this.data.scores = j.scores;
+          if(j.legacyScores) this.data.legacyScores = j.legacyScores;
+        }
       }
     }catch(e){ /* corrupted save: start clean rather than crash */ }
   },
@@ -597,16 +647,17 @@ const AE = {
     const v=new PianoVoice(p, clamp(vel,0.05,1), when, dest, opts);
     this.voices.push(v); return v;
   },
-  // a judged hit: play the NOTE'S pitch (never a lane pitch), duck the backing,
-  // and layer the combo reward voices
-  melodyHit(p, vel, dur, sustain){
-    const t=this.now();
+  // a judged hit: play the NOTE'S pitch (never a letter-derived pitch), duck the
+  // backing, and layer the combo reward voices. `when` exists for the Rhythm
+  // Assist quantizer; it defaults to now and can never be in the past.
+  melodyHit(p, vel, dur, sustain, when){
+    const t=Math.max(when??this.now(), this.now()+0.001);
     const v=this.piano(p, vel, t, this.melodyBus, sustain? {} : {dur:Math.max(dur,0.25)});
     this._duck();
     if(this.combo>=20) this.piano(p+12, vel*0.9, t, this.melodyBus, {gainScale:0.15, dur:Math.max(dur,0.25)});
     if(this.combo>=30) this.piano(p+9,  vel*0.9, t, this.melodyBus, {gainScale:0.08, dur:Math.max(dur,0.25)});
     return v;
-  },
+  },   // no other AE changes in the v4 refactor: verified, not rebuilt
   missNote(p, dur){
     const mode=Save.data.settings.miss;
     if(mode==='silence') return;
@@ -776,29 +827,338 @@ const SONGS = [
 },
 ];
 
-// taught by doing, not by text: four taps, a run, a hold, a chord
+// taught by doing, not by text: four single letters, a 3-letter word, a 5-letter word
 const TUTORIAL_SONG = {
   id:'tutorial', title:'Tutorial', composer:'', bpm:90, sig:4,
   melody:[
-    [0,1,60],[2,1,60],[4,1,60],[6,1,60],
-    [8,1,60],[9,1,62],[10,1,64],[11,1,65],[12,1,67],[13,1,65],[14,1,64],[15,1,62],
-    [17,3,67],
-    [21,1,60],[21,1,64],
-    [23,1,67],
+    [0,1,60],[2,1,64],[4,1,67],[6,1,72],
+    [9,1,60],[10,1,62],[11,1,64],
+    [14,1,60],[15,1,62],[16,1,64],[17,1,65],[18,1,67],
   ],
   backing:[],
 };
 const TUTORIAL_CAPTIONS = [
-  { b:-2.5, t:'A note falls into a lane. Press that lane\'s key as it crosses the line.' },
-  { b:6.6,  t:'Lovely. Now a little run.' },
-  { b:15.4, t:'A long note: hold the key, let go at the tail.' },
-  { b:19.8, t:'Two lanes at once: press both.' },
-  { b:22.6, t:'That\'s the whole game. Go play.' },
+  { b:-2.5, t:'A letter falls. Type it as it crosses the line.' },
+  { b:7.2,  t:'Now a whole word. Only the first letter is timed.' },
+  { b:12.4, t:'Bigger word. Type at your own pace; the song bends to you.' },
+  { b:18.8, t:'That\'s the game. Typing is the instrument.' },
 ];
 /* ============================================================
-   ChartProcessor + LaneMapper. A Song (difficulty-agnostic) in,
-   a PlayableChart out. Lane is only ever an input target; every
-   note keeps its own MIDI pitch.
+   WORD_BANK and keyboard ergonomics data. Words are the input
+   surface now: each run of melody notes gets a real English
+   word whose length equals the note count. Raw lists are
+   filtered by exact length and deduped at load, so a stray
+   entry can never corrupt a bin.
+   ============================================================ */
+
+const WORD_RAW = {
+2:`an at be by do go he if in is it me my no of on or so to up us we as am ah ok
+hi ye yo id oh ow pi mu re la ti ma pa ax ex io un`,
+3:`the and for are but not you all can had her was one our out day get has him
+his how man new now old see two way who boy did its let put say she too use age
+ago aid aim air any arm art ask bad bag ban bar bat bed bee bet big bit box bus
+buy cab cap car cat cow cry cup cut dad den dig dim dip dog dot dry due ear eat
+egg elf end era eve eye fan far fat few fig fin fit fix fly fog fox fun fur gap
+gas gem gig got gum gut guy gym ham hat hay hen hey hid hip hit hog hop hot hub
+hue hug hut ice ill ink inn ion jam jar jaw jet job jog joy jug key kid kin kit
+lab lad lag lap law lay leg lid lie lip lit log lot low mad map mat may men met
+mid mix mob mom mop mud mug nap net nod nor nut oak oar odd off oil orb owe owl
+own pad pan pat paw pay pea pen pet pie pig pin pit pod pop pot pro pub pun pup
+rag ram ran rap rat raw ray red rib rid rim rip rob rod rot row rub rug run rut
+sad sat saw sea set sew shy sip sir sit six ski sky sly sob son sow spa spy sum
+sun tab tag tan tap tar tax tea ten tie tin tip toe ton top tow toy try tub tug
+urn van vat vet vow wag war wax web wed wet wig win wit woe wok won yak yam yes
+yet zip zoo ace act add ape apt ash bay bid bow con cod dew dye elk elm fee flu
+gel hem ivy jab keg lot map nab oat pal pry qua rye sag tho vie wry`,
+4:`able acid aged also area army away baby back bake ball band bank bare barn
+base bath bead beam bean bear beat been beer bell belt bend best bike bird bite
+blue boat body boil bold bolt bone book boot born both bowl brew brim brow bulk
+bull burn bush busy cake calf call calm came camp cane card care cart case cash
+cast cave cell chat chef chin chip chop cite city clan clap claw clay clip club
+clue coal coat code coil coin cold comb come cook cool cope copy cord core corn
+cost cove crab crew crop crow cube curb cure curl dare dark dart dash data dawn
+deal dear debt deck deep deer desk dial dice diet dine dirt dish dive dock dome
+done door dose down drag draw drew drip drop drum duck dull dusk dust duty each
+earl earn ease east easy edge else even ever exam exit face fact fade fail fair
+fall fame farm fast fate fear feat feed feel fell felt fern film find fine fire
+firm fish fist five flag flat flew flip flow foam fold folk fond font food foot
+fork form fort four free frog from fuel full fund gain game gate gave gaze gear
+gift girl give glad glow glue goal goat goes gold golf gone good grab grew grid
+grim grip grow gulf hail hair half hall hand hang hard harm hate haul have hawk
+head heal heap hear heat heel held helm help herb herd here hero hide high hike
+hill hint hire hold hole home hood hook hope horn hose host hour huge hull hunt
+hurt icon idea idle inch into iron item jade jail jazz join joke jolt jump jury
+just keen keep kept kind king kiss kite knee knew knit knob knot know lace lack
+lady lake lamb lamp land lane last late lawn lead leaf lean leap left lend lens
+less life lift like lime line link lion list live load loaf loan lock loft logo
+lone long look loop lord lose loss lost loud love luck lump lung made mail main
+make male mall many mark mask mast mate maze meal mean meat meet melt mend menu
+mess mild mile milk mill mind mine mint miss mist mode mood moon more moss most
+moth move much mule must myth nail name navy near neat neck need nest news next
+nice nine node none noon nose note noun oath obey once only onto open oval oven
+over pace pack page paid pail pain pair pale palm pane park part pass past path
+pave peak pear peck peel pier pile pill pine pink pipe plan play plot plug plum
+plus poem poet pole poll pond pony pool poor pore port pose post pour pray prey
+prop pull pump pure push quit race rack rail rain rake ramp rang rank rare rash
+rate read real reap rear reed reef reel rely rent rest rice rich ride ring ripe
+rise risk road roam roar rock rode role roll roof room root rope rose ruby rude
+rule rung rush rust safe sage said sail sale salt same sand sang sank save scan
+seal seam seat seed seek seem seen self sell send sent shed ship shoe shop shot
+show shut side sign silk sing sink site size skin slab slam slap sled slid slim
+slip slot slow snap snow soap sock sofa soft soil sold sole some song soon sort
+soul soup sour span spin spot star stay stem step stew stir stop stub such suit
+sung sunk sure swam swan swap swim tail take tale talk tall tame tank tape task
+team tear tell tend tent term test text than that them then they thin this thus
+tide tidy tile till tilt time tiny toad toll tomb tone took tool torn toss tour
+town trap tray tree trim trip true tube tuck tune turn twin type unit upon urge
+used user vain vase vast veil vein verb very vest view vine visa void volt vote
+wade wage wait wake walk wall wand want ward warm warn wash wave weak wear weed
+week well went were west what when whip whom wide wife wild will wind wine wing
+wink wipe wire wise wish with wolf wood wool word wore work worm worn wrap yard
+yarn year yell zero zone`,
+5:`about above actor adapt admit adopt after again agent agree ahead alarm album
+alert alike alive alley allow alone along aloud amber among angle ankle apart
+apple apply arena argue arise armor aroma array arrow aside asset atlas audio
+avoid awake award aware badge baker basic basin batch beach beard beast begin
+being belly below bench berry birth black blade blame blank blast blaze blend
+bless blind block bloom blown board boast bonus boost booth bound brain brake
+brand brave bread break breed brick bride brief bring brisk broad broke brook
+broom brown brush build built bunch burst cabin cable camel candy canoe cargo
+carry carve catch cause cedar chain chair chalk charm chart chase cheap check
+cheek cheer chess chest chief child chill choir chord chose civic civil claim
+clash clasp class clean clear clerk click cliff climb cloak clock close cloth
+cloud coach coast color comet coral couch could count court cover crack craft
+crane crash crawl cream creek crest crime crisp cross crowd crown crumb crush
+curve cycle daily dairy dance dealt debut decay delay dense depth diary dozen
+draft drain drama dream dress dried drift drill drink drive drove dusty dwell
+eager eagle early earth eight elbow elder empty enemy enjoy enter entry equal
+error essay event every exact exist extra fable faint fairy faith false fancy
+fatal fault favor feast fence ferry fever fiber field fifth fifty fight final
+first flame flash fleet flesh float flock flood floor flour fluid flute focus
+foggy force forge forth forty found frame fresh front frost fruit fully funny
+gauge ghost giant given glass gleam glide globe glory glove going goose grace
+grade grain grand grant grape grasp grass grave graze great green greet grief
+grill grind gross group grove grown guard guess guest guide habit happy hardy
+haste hatch haven heart heavy hedge hello hence hobby hoist honey honor horse
+hotel house human humor hurry ideal image imply index inner input irony issue
+ivory jelly jewel joint jolly judge juice kneel knife knock known label labor
+large laser later laugh layer learn lease least leave legal lemon level lever
+light limit linen liver lobby local lodge logic loose lorry lower loyal lucky
+lunar lunch lying magic major maple march match maybe mayor meant medal media
+melon mercy merge merit merry metal meter midst might mimic minor minus mixed
+model moist money month moral motor mound mount mouse mouth movie music naval
+nerve never newly night noble noise north notch novel nurse nylon occur ocean
+offer often olive onion orbit order organ other ought ounce outer owner paint
+panel paper party pasta paste patch pause peace peach pearl pedal penny petal
+phase phone photo piano piece pilot pinch pitch pivot place plain plane plant
+plate plaza plead pluck point polar porch pouch pound power press price pride
+prime print prize probe prone proof proud prove prune pulse punch pupil purse
+quest quick quiet quilt quite radar radio raise rally ranch range rapid ratio
+reach react ready realm rebel refer reign relax relay renew reply rider ridge
+rifle right rigid rinse risen rival river roast robin rocky rough round route
+royal rugby ruler rural saint salad sauce scale scare scarf scene scent scoop
+scope score scout scrap screw seize sense serve seven shade shaft shake shall
+shape share sharp sheep sheet shelf shell shift shine shirt shock shoot shore
+short shout shown sight silly since siren sixth sixty skill skirt slate sleep
+slice slide slope small smart smell smile smoke snack snake sneak solar solid
+solve sonic sorry sound south space spare spark speak speed spell spend spice
+spike spill spine spite split spoke spoon sport spray stack staff stage stain
+stair stake stale stall stamp stand stare start state steam steel steep steer
+stern stick stiff still sting stock stone stood stool store storm story stout
+stove strap straw strip stuck study stuff style sugar suite sunny super surge
+swear sweat sweep sweet swift swing sword syrup table taken taste teach tempo
+tenth thank theft their theme there these thick thief thing think third thorn
+those three threw throw thumb tiger tight timer title toast today token tooth
+topic torch total touch tough towel tower trace track trade trail train trait
+treat trend trial tribe trick troop truck truly trunk trust truth tulip tutor
+twice twist under union unite until upper upset urban usage usual valid value
+vapor vault verse video vigor virus visit vital vivid vocal voice vowel wagon
+waist watch water weary weigh weird whale wheat wheel where which while white
+whole whose widen width windy witty woman world worry worth would wound woven
+wrist write wrong yacht yeast yield young youth`,
+6:`absorb accent accept access acting action active actual advice advise afford
+agenda almost always amount animal annual answer anthem anyone appeal appear
+arctic around arrive artist aspect assist assume asylum attach attack attend
+august author autumn avenue backed banner barrel basket battle beauty become
+before behalf behind belief belong beside better beyond bishop border borrow
+bottle bottom bounce branch breath breeze bridge bright broken bronze bubble
+bucket budget buffet bundle burden bureau butter button camera campus candle
+cannon canvas carbon career carpet castle casual cattle caught cellar cement
+center chance change chapel charge cherry choice choose chorus chosen church
+circle clause clever client closet coffee column combat comedy common copper
+corner cotton county couple course cousin covers credit crisis custom damage
+danger debate decade decent decide defeat defend define degree demand depend
+deputy desert design desire detail devote dinner divide doctor dollar domain
+donkey double drawer driven driver during easily eating editor effect effort
+either eleven emerge empire employ enable ending energy engage engine enough
+ensure entire escape estate ethnic evenly exceed except excuse expand expect
+expert export extend fabric factor fallen family famous farmer father fellow
+female figure filter finger finish flavor flight flower flying follow forest
+forget formal format former fossil foster fourth frozen future galaxy garage
+garden garlic gather gender gentle giving global golden gospel govern ground
+growth guitar hammer handle happen harbor hardly hazard health heaven height
+hidden hockey hollow honest horror humble hunger hunter impact import income
+indeed indoor infant inform injury insect inside intend intent invest invite
+island itself jacket jungle junior kettle kidney kitten ladder lagoon lately
+latter launch lawyer leader league legacy legend length lesson letter likely
+liquid listen little living locate lonely losing luxury mainly makeup mammal
+manage manner marble margin marine marker market master matter meadow medium
+member memory mental mentor merely method middle mighty mirror mobile modern
+modest module moment monkey mostly mother motion murmur muscle museum mutual
+myself narrow nation native nature nearby nearly needle nephew nickel nobody
+normal notice notion number object obtain occupy office online option orange
+orchid origin output oyster palace parade parent partly patrol pattern peanut
+pebble pencil people pepper period permit person phrase picnic pigeon pillow
+pirate planet please plenty pocket poetry police policy polish porter postal
+potato praise prayer prefer pretty priest prince prison profit prompt proper
+public purple pursue puzzle rabbit racing random rarely rather reason recall
+recent recipe record reduce reform refuse regard region regret relate relief
+remain remark remedy remind remote remove rental repair repeat report rescue
+resist resort result retail retain return reveal review reward rhythm ribbon
+riding rocket rubber rustic saddle safety salmon sample saving scheme school
+scream screen script sculpt season second secret sector secure seldom select
+senior sensor sermon settle shadow shrine signal silent silver simple simply
+singer single sister sketch slight smooth soccer social socket sodium soften
+sonnet sooner source spirit spoken spread spring square stable statue steady
+stereo strain strand stream street stress strict stride strike string stroke
+strong studio submit subtle sudden suffer summer sunset supply surely survey
+switch symbol system tackle tailor talent target temple tender tennis theory
+thirty thread threat throne ticket timber tissue toffee tomato tongue toward
+travel treaty tribal tribute trophy tunnel turtle twelve twenty unfold unique
+united unless unlike update upward useful vacuum valley velvet vendor verbal
+vessel victim violet violin virtue vision visual volume voyage walnut wander
+wealth weapon weekly weight window winner winter wisdom wonder wooden worthy
+writer yellow zenith zigzag`,
+7:`ability absence academy account achieve acquire address advance airline
+already amazing amongst ancient another anxiety anybody applied approve arrange
+article assault athlete attempt attract auction average balance balcony barrier
+battery bearing because bedroom believe beneath benefit besides between bicycle
+billion binding biology blanket blessed brother brought builder burning cabinet
+capable capital captain capture careful carrier caution ceiling century certain
+chamber channel chapter charity charter chicken chimney circuit citizen classic
+climate closest clothes cluster coastal collect college combine comfort command
+comment company compare compete complex concept concern concert conduct confirm
+connect consist contact contain content contest context control convert cooking
+correct cottage council counter country courage crystal culture curious current
+curtain custody customs dessert destiny develop diagram diamond dictate digital
+dignity discuss disease display distant diverse drawing dynamic eastern economy
+edition elderly element enhance evening exactly examine example excited exhibit
+expense explain explore express extreme factory faculty failure fashion feature
+federal feeling fiction fifteen finance finding fishing fitness foreign forever
+formula fortune forward freedom further gallery garment general genuine gesture
+grocery habitat harvest heading healthy hearing heavily highway history holiday
+horizon housing hundred hunting husband imagine improve include initial inquiry
+insight inspire instant instead intense journal journey justice kitchen landing
+largely lasting laundry lecture leisure liberty library license limited machine
+manager mansion married massive maximum meaning measure medical meeting mineral
+minimum miracle mission mistake mixture monitor morning musical mystery natural
+neither nervous network nothing nowhere nuclear obvious offense officer opening
+operate opinion organic outcome outdoor outside overall package painter parking
+partner passage passion patient pattern payment penalty pension percent perfect
+perform perhaps picture pioneer plastic pointed popular portion poverty precise
+predict premium prepare present prevent primary printer privacy private problem
+process produce product profile program project promise promote protect protein
+provide purpose pushing qualify quality quarter radical railway readily reality
+receipt receive recover reflect regular related release remains removal replace
+request require reserve resolve respect respond restore retreat reunion revenue
+reverse routine running satisfy science seaside section segment serious service
+session setting seventy several shortly showing silence similar sitting sixteen
+skilled society soldier somehow speaker special species sponsor station stomach
+storage strange stretch student subject succeed success suggest summary support
+suppose supreme surface surgeon surplus survive suspect sustain teacher tonight
+totally tourism trading traffic trailer trainer transit trouble typical uniform
+unknown unusual upgrade utility variety vehicle venture version veteran victory
+village vintage virtual visible visitor waiting walking warning wealthy weather
+website weekend welcome welfare western whereas whether willing winning without
+witness working worried writing written`,
+8:`absolute abstract academic accident accurate achieved activity actually
+addition adequate advanced advocate aircraft alliance although aluminum analysis
+announce annually anywhere apparent appendix approach approval argument artistic
+assembly athletic attitude audience bachelor bacteria baseball bathroom becoming
+birthday boundary breaking building bulletin business calendar campaign capacity
+casualty category cautious ceremony chairman champion changing chemical children
+civilian clearing climbing clothing collapse colonial colorful combined commerce
+complete compound comprise computer conclude concrete conflict congress consider
+constant consumer continue contract contrast convince corridor coverage creation
+creative criminal critical crossing cultural currency customer database daughter
+deadline decision decrease delicate delivery describe designer detailed dialogue
+directly director disaster discount discover distance district dividend division
+doctrine document domestic dominant dramatic dressing dropping duration dynamics
+economic educated eighteen election electric elegance eligible emphasis employee
+engaging engineer enormous entirely entrance envelope estimate everyone evidence
+exchange exciting exercise existing expected explicit exposure extended exterior
+external facility familiar favorite feedback festival finished flagship focusing
+football forecast formerly fourteen fraction frequent friendly frontier function
+generate generous graduate grateful guardian guidance handling headline heritage
+historic homeland hospital humanity identify identity imperial incident increase
+indicate industry informal informed inherent innocent instance instruct interior
+internal interval intimate invasion involved isolated judgment junction keyboard
+landmark language laughter learning lifetime likewise literacy literary location
+magazine magnetic maintain majority marriage material maturity measured mechanic
+medicine memorial merchant midnight military minority moderate momentum monopoly
+moreover mortgage mountain movement multiple national negative neighbor nineteen
+northern notebook numerous observer occasion offering official offshore operator
+opponent opposite optimism ordinary organize original overcome overhead overseas
+painting parallel patience peaceful periodic personal persuade petition physical
+platform pleasant pleasure politics portrait position positive possible powerful
+practice precious pregnant presence preserve pressure previous princess priority
+probable producer profound progress property proposal prospect protocol provided
+province publicly purchase pursuant quantity question rational reaction recovery
+regional register relation relative relevant reliable religion remember reporter
+republic research resemble resident resource response revision rigorous romantic
+sandwich scenario schedule scrutiny seasonal secondly security sensible sentence
+separate sequence sergeant shipping shortage shoulder simplify situated slightly
+software solution somebody southern speaking spectrum spelling standard standing
+strategy strength striking struggle stunning suburban suitable superior supposed
+surprise survival sympathy syndrome teaching tendency terminal thinking thirteen
+thorough thousand together tomorrow touching tracking training transfer traveled
+treasure triangle tropical ultimate umbrella universe unlawful unlikely valuable
+variable vertical viewpoint violence volatile warranty weakness whatever wherever
+wildlife wireless withdraw workshop yourself`,
+};
+
+const WORD_BANK = {};
+{ const seen=new Set();
+  for(let len=2; len<=8; len++){
+    WORD_BANK[len]=(WORD_RAW[len]||'').split(/\s+/)
+      .filter(w=>w.length===len && /^[a-z]+$/.test(w) && !seen.has(w) && (seen.add(w),true));
+  }
+}
+// single-letter runs draw from an ergonomics-ranked pool, not the bank
+const SINGLE_TIERS = ['asdfjkl','eruiowqpgh','tybnvmcxz'];
+
+/* ---------------- keyboard ergonomics (QWERTY assumptions) ---------------- */
+const KB_ROWS = ['qwertyuiop','asdfghjkl','zxcvbnm'];
+const KB_LEFT = new Set('qwertasdfgzxcvb');
+// finger columns for same-finger bigram detection
+const KB_FINGER = {};
+const KB_POS = {};   // {x, row} per letter, x in key units for direction scoring
+{ const cols=['qaz','wsx','edc','rfvtgb','yhnujm','ik','ol','p'];
+  cols.forEach((c,f)=>[...c].forEach(ch=>KB_FINGER[ch]=f));
+  KB_ROWS.forEach((row,r)=>[...row].forEach((ch,i)=>KB_POS[ch]={x:i+r*0.5, row:r}));
+}
+const isBlackKey = p => [1,3,6,8,10].includes(p%12);
+
+// on-screen keyboard label sets; e.key matching works for all layouts, this
+// is only what gets PAINTED on the display (11.2)
+const LAYOUTS = {
+  qwerty:  ['qwertyuiop','asdfghjkl','zxcvbnm'],
+  azerty:  ['azertyuiop','qsdfghjklm','wxcvbn'],
+  qwertz:  ['qwertzuiop','asdfghjkl','yxcvbnm'],
+  dvorak:  ['pyfgcrl','aoeuidhtns','qjkxbmwvz'],
+  colemak: ['qwfpgjluy','arstdneio','zxcvbkm'],
+};
+
+/* seeded RNG: stable within a session, varies across sessions */
+const SESSION_SEED = (Math.random()*0xFFFFFFFF)>>>0;
+function hashStr(s){ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return h>>>0; }
+function makeRng(seed){ let x=(seed^SESSION_SEED)||1;
+  return ()=>{ x^=x<<13; x^=x>>>17; x^=x<<5; return ((x>>>0)/4294967296); }; }
+/* ============================================================
+   ChartProcessor: Song in, PlayableChart out. The chart is now
+   a queue of RUNS (word-sized groups of notes), not lanes.
+   LETTER IS NOT PITCH: every note keeps its own MIDI pitch in
+   n.p; the letters typed to trigger it are input targets only.
    ============================================================ */
 
 function beatMapper(song){
@@ -811,172 +1171,301 @@ function beatMapper(song){
   return b=>{ let s=segs[0]; for(const g of segs){ if(g.b<=b+1e-9) s=g; else break; } return s.sec+(b-s.b)*s.spb; };
 }
 
-// Contour mapping: bucket pitches into frequency-weighted quantiles so each
-// lane carries a similar load; higher pitch always further right. Lossy, but
-// it preserves melodic contour, which is what sells the illusion.
-function contourLanes(notes, laneCount){
-  const counts=new Map();
-  for(const n of notes) counts.set(n.p,(counts.get(n.p)||0)+1);
-  const pitches=[...counts.keys()].sort((a,b)=>a-b);
-  const map=new Map();
-  if(pitches.length===0) return map;
-  if(pitches.length<=laneCount){
-    if(pitches.length===1){ map.set(pitches[0], laneCount>>1); return map; }
-    pitches.forEach((p,i)=>map.set(p, Math.round(i*(laneCount-1)/(pitches.length-1))));
-    return map;
+/* ---------------- run segmentation (replaces contourLanes) ---------------- */
+function segmentRuns(notes, diff){
+  const runs=[]; let cur=null;
+  const close=()=>{ if(cur && cur.notes.length){ runs.push(cur); } cur=null; };
+  for(let i=0;i<notes.length;i++){
+    const n=notes[i], prev=cur && cur.notes[cur.notes.length-1];
+    let split=false;
+    if(!cur) split=true;
+    else if(n.b-(prev.b+prev.db) > 0.5) split=true;                 // rest over an eighth
+    else if(Math.abs(n.p-prev.p) > 7) split=true;                   // leap beyond a fifth
+    else if(cur.notes.length >= diff.maxWordLength) split=true;     // hard cap
+    if(split){ close(); cur={ t:n.t, notes:[] }; }
+    // hold constraint: a hold can only ever be the FINAL note of a run
+    if(n.hold && n.d < 0.8) n.hold=false;    // short holds play as normal notes
+    cur.notes.push(n);
+    if(n.hold) close();                       // long holds end their run
   }
-  const total=notes.length; let acc=0, lane=0;
-  for(const p of pitches){
-    map.set(p, Math.min(lane, laneCount-1));
-    acc += counts.get(p);
-    while(acc >= total*(lane+1)/laneCount && lane<laneCount-1) lane++;
+  close();
+  // merge orphan singles into the previous run when the gap is tiny
+  for(let i=runs.length-1;i>0;i--){
+    const r=runs[i], p=runs[i-1], pl=p.notes[p.notes.length-1];
+    if(r.notes.length===1 && !pl.hold && p.notes.length<diff.maxWordLength
+       && r.t-(pl.t+pl.d) < 0.15 && Math.abs(r.notes[0].p-pl.p)<=7){
+      p.notes.push(r.notes[0]); runs.splice(i,1);
+    }
   }
-  return map;
+  return runs;
 }
 
-function processChart(song, diffKey, customDiff){
+/* lyric mode: the text is the constraint, the melody bends around it */
+function segmentLyric(notes, words, diff){
+  // pre-split anything over maxWordLength, hyphenating the break
+  const chunks=[];
+  for(const w of words){
+    let rest=w;
+    while(rest.length>diff.maxWordLength){
+      chunks.push({word:rest.slice(0,diff.maxWordLength-1), hyphen:true});
+      rest=rest.slice(diff.maxWordLength-1);
+    }
+    if(rest.length) chunks.push({word:rest, hyphen:false});
+  }
+  if(!chunks.length) return null;
+  const runs=[]; let i=0, ci=0;
+  while(i<notes.length){
+    const c=chunks[ci%chunks.length]; ci++;   // loop the text when it runs out
+    const take=Math.min(c.word.length, notes.length-i);
+    const group=notes.slice(i,i+take);
+    for(let k=0;k<group.length-1;k++) group[k].hold=false;   // holds only at run end
+    runs.push({ t:group[0].t, notes:group, word:c.word.slice(0,take), hyphen:c.hyphen });
+    i+=take;
+  }
+  return runs;
+}
+
+/* ---------------- word selection ---------------- */
+function wordScore(w, run, bankIndex, bankLen){
+  const pairs=w.length-1;
+  let handAlt=0, rowJumps=0, sameFinger=0, doubled=0;
+  for(let i=1;i<w.length;i++){
+    const a=w[i-1], b=w[i];
+    if(KB_LEFT.has(a)!==KB_LEFT.has(b)) handAlt++;
+    if(KB_FINGER[a]!=null && KB_FINGER[a]===KB_FINGER[b]) sameFinger++;
+    rowJumps+=Math.abs((KB_POS[a]?.row??1)-(KB_POS[b]?.row??1));
+    if(a===b) doubled++;
+  }
+  let dir=0.5;
+  if(pairs>0){
+    const pd=Math.sign(run.notes[run.notes.length-1].p-run.notes[0].p);
+    const xd=Math.sign((KB_POS[w[w.length-1]]?.x??5)-(KB_POS[w[0]]?.x??5));
+    if(pd!==0 && xd!==0) dir = pd===xd?1:0;
+  }
+  return (pairs? 0.35*(handAlt/pairs) : 0.35)
+       + 0.20*(1-bankIndex/bankLen)
+       + (pairs? 0.15*(1-Math.min(rowJumps/(2*pairs),1)) : 0.15)
+       + 0.10*dir
+       - (pairs? 0.20*(sameFinger/pairs) : 0)
+       - 0.10*(doubled>0?1:0);
+}
+
+function assignWords(runs, diff, song, diffKey){
+  const rng=makeRng(hashStr(song.id+'|'+diffKey));
+  const recent={};                       // per length, last 25 used
+  const lastFirsts=[];                   // first letters of the last 3 runs
+  const pickSingle=()=>{
+    const pool = diff.homeRow
+      ? (rng()<0.7? SINGLE_TIERS[0] : rng()<0.85? SINGLE_TIERS[1] : SINGLE_TIERS[2])
+      : SINGLE_TIERS[Math.floor(rng()*3)];
+    for(let tries=0;tries<12;tries++){
+      const ch=pool[Math.floor(rng()*pool.length)];
+      if(!lastFirsts.includes(ch)) return ch;
+    }
+    return 'abcdefghijklmnopqrstuvwxyz'[Math.floor(rng()*26)];
+  };
+  for(const run of runs){
+    if(run.word){ /* lyric mode already attached */ }
+    else if(run.notes.length===1){ run.word=pickSingle(); }
+    else {
+      const len=Math.min(run.notes.length,8);
+      const bank=WORD_BANK[len]||[];
+      const used=recent[len]||(recent[len]=[]);
+      let best=null, bestS=-1e9;
+      for(let pass=0;pass<3 && !best;pass++){
+        for(let bi=0;bi<bank.length;bi++){
+          const w=bank[bi];
+          if(pass<2 && used.includes(w)) continue;                    // no-repeat window
+          if(pass<1 && lastFirsts.includes(w[0])) continue;           // first-letter collision
+          const s=wordScore(w,run,bi,bank.length)+rng()*0.06;
+          if(s>bestS){ bestS=s; best=w; }
+        }
+      }
+      run.word=best||('aeiou'[len%5]).repeat(len);                    // bank exhausted: degenerate fallback
+      used.push(run.word); if(used.length>25) used.shift();
+    }
+    run.word=run.word.slice(0,run.notes.length);
+    // Expert: uppercase marks an accidental and demands Shift
+    if(diff.mixedCase)
+      run.word=[...run.word].map((ch,i)=>isBlackKey(run.notes[i].p)?ch.toUpperCase():ch).join('');
+    lastFirsts.push(run.word[0].toLowerCase()); if(lastFirsts.length>3) lastFirsts.shift();
+    run.len=run.notes.length;
+    run.hasHold=!!run.notes[run.len-1].hold;
+  }
+  return runs;
+}
+
+/* ---------------- the pipeline ---------------- */
+function processChart(song, diffKey, customDiff, opts={}){
   const diff = customDiff || DIFFS[diffKey];
   const toSec = beatMapper(song);
   const sig = song.sig||4;
 
-  // beats -> seconds, quantising to the 1/16 grid when within 30ms of it
   const mk = arr => arr.map(a=>{
-    let [b,d,p,v]=a; v = v??0.82;
+    let [b,d,p,v]=a; v=v??0.82;
     const qb=Math.round(b*4)/4;
     if(Math.abs(toSec(qb)-toSec(b))<=0.03) b=qb;
-    return { b, t:toSec(b), d:Math.max(toSec(b+d)-toSec(b),0.06), p, v };
-  }).sort((x,y)=>x.t-y.t || y.p-x.p);
+    return { b, db:d, t:toSec(b), d:Math.max(toSec(b+d)-toSec(b),0.06), p, v };
+  }).sort((x,y)=>x.t-y.t || x.p-y.p);
 
   let mel = mk(song.melody||[]);
   const backing = mk(song.backing||[]);
 
-  // skyline + chord collapse in one pass: at each onset keep the top
-  // `diff.chord` pitches for play, everything else joins the backing
-  const kept=[]; let i=0;
+  // chords ARPEGGIATE now, bottom to top with 40ms internal spacing; extras
+  // beyond the difficulty's cap join the backing. Runs before density culling.
+  const arp=[]; let i=0;
   while(i<mel.length){
     let j=i; while(j<mel.length && mel[j].t-mel[i].t<0.012) j++;
-    const group=mel.slice(i,j).sort((a,b)=>b.p-a.p);
-    kept.push(...group.slice(0,diff.chord));
-    for(const n of group.slice(diff.chord)) backing.push(n);
+    const group=mel.slice(i,j);                       // already pitch-ascending at equal t
+    group.slice(0,diff.chordMax).forEach((n,k)=>{ n.t+=k*0.04; n.b+=k*0.01; arp.push(n); });
+    for(const n of group.slice(diff.chordMax)) backing.push(n);
     i=j;
   }
-  mel=kept.sort((a,b)=>a.t-b.t);
+  mel=arp.sort((a,b)=>a.t-b.t);
   backing.sort((a,b)=>a.t-b.t);
 
-  // phrases split at rests longer than a beat; their edges survive culling
+  // phrase edges survive culling
   let phrase=0;
   for(let k=0;k<mel.length;k++){
     const n=mel[k];
-    if(k>0 && n.b-(mel[k-1].b+mel[k-1].d) > 1){ mel[k-1].phraseEnd=true; phrase++; n.phraseStart=true; }
-    n.phrase=phrase;
+    if(k>0 && n.b-(mel[k-1].b+mel[k-1].db) > 1){ mel[k-1].phraseEnd=true; phrase++; n.phraseStart=true; }
   }
   if(mel.length){ mel[0].phraseStart=true; mel[mel.length-1].phraseEnd=true; }
 
-  // density cap: cull the least structural note from any overfull 1s window
-  const cap = Math.min(diff.cap, 14);
-  const prio = n=>{
+  // density: typing is roughly half as fast as lane tapping. Two limits,
+  // a 5s mean and a 1s burst, both in keystrokes.
+  const prio=n=>{
     if(n.phraseStart||n.phraseEnd) return 1e9;
     let s=0;
     if(Math.abs(n.b%sig)<1e-6) s+=3000; else if(Math.abs(n.b%1)<1e-6) s+=2000;
-    return s + n.d*100 + n.p;
+    return s+n.d*100+n.p;
   };
-  let culled=0, guard=0;
-  outer: while(guard++<2000){
-    for(let a=0;a<mel.length;a++){
-      let b=a; while(b<mel.length && mel[b].t-mel[a].t<=1) b++;
-      if(b-a > cap){
-        const win=mel.slice(a,b).filter(n=>!(n.phraseStart||n.phraseEnd));
-        if(!win.length) { continue; }
-        win.sort((x,y)=>prio(x)-prio(y));
-        mel.splice(mel.indexOf(win[0]),1); culled++;
-        continue outer;
+  let culled=0;
+  const cullPass=(win,cap)=>{
+    let guard=0;
+    outer: while(guard++<3000){
+      for(let a=0;a<mel.length;a++){
+        let b=a; while(b<mel.length && mel[b].t-mel[a].t<=win) b++;
+        if(b-a>cap){
+          const cand=mel.slice(a,b).filter(n=>!(n.phraseStart||n.phraseEnd));
+          if(!cand.length) continue;
+          cand.sort((x,y)=>prio(x)-prio(y));
+          mel.splice(mel.indexOf(cand[0]),1); culled++;
+          continue outer;
+        }
       }
+      break;
     }
-    break;
-  }
+  };
+  cullPass(1, diff.burstCap);
+  cullPass(5, Math.round(diff.meanCap*5));
 
   for(const n of mel) n.hold = n.d>0.4;
 
-  // lanes
-  const laneMap = contourLanes(mel, diff.lanes);
-  for(const n of mel) n.lane = laneMap.get(n.p) ?? 0;
+  // segmentation, then words
+  let runs = opts.lyricWords && opts.lyricWords.length
+    ? segmentLyric(mel, opts.lyricWords, diff)
+    : segmentRuns(mel, diff);
+  if(!runs) runs=segmentRuns(mel,diff);
 
-  // minimum same-lane gap 80ms: nudge to a neighbour lane or drop
-  const lastInLane = new Array(diff.lanes).fill(-1);
-  const out=[]; let repaired=0, dropped=0;
-  for(const n of mel){
-    const end = t=>t; let placed=false;
-    for(const l of [n.lane, n.lane+1, n.lane-1]){
-      if(l<0||l>=diff.lanes) continue;
-      if(n.t - lastInLane[l] >= 0.08){ if(l!==n.lane) repaired++; n.lane=l; lastInLane[l]=n.t; out.push(n); placed=true; break; }
+  // deadlines in chart seconds; Game rescales to real time via speed
+  const setDeadlines=()=>{
+    for(let k=0;k<runs.length;k++){
+      const r=runs[k], last=r.notes[r.notes.length-1];
+      const nextT = k+1<runs.length ? runs[k+1].t : last.t+last.d+1.5;
+      r.deadlineT=Math.max(nextT-0.1, r.t+0.12*r.notes.length);
+      r.requiredWPM=(r.notes.length/5)/((r.deadlineT-r.t)/60);
     }
-    if(!placed) dropped++;
+  };
+  setDeadlines();
+
+  // validation: repair anything demanding over 140% of the tier's target WPM
+  let repaired=0;
+  for(let k=0;k<runs.length;k++){
+    const r=runs[k];
+    if(r.requiredWPM<=diff.targetWPM*1.4) continue;
+    repaired++;
+    if(r.notes.length>=4){                                 // split the run
+      const half=Math.ceil(r.notes.length/2);
+      const tail={ t:r.notes[half].t, notes:r.notes.slice(half) };
+      if(r.word){ tail.word=r.word.slice(half); tail.hyphen=r.hyphen; r.word=r.word.slice(0,half); r.hyphen=true; }
+      r.notes=r.notes.slice(0,half);
+      runs.splice(k+1,0,tail);
+    } else if(r.notes.length>1){                           // drop to a single letter
+      for(const n of r.notes.slice(1)) backing.push(n);
+      backing.sort((a,b)=>a.t-b.t);
+      r.notes=[r.notes[0]];
+    }
   }
-  mel=out;
+  if(repaired) setDeadlines();
 
-  // playability auto-repair: holds under 150ms become taps
-  let shortHolds=0;
-  for(const n of mel) if(n.hold && n.d<0.15){ n.hold=false; shortHolds++; }
-  const fixes=repaired+dropped+shortHolds;
-  if(fixes>0 && !customDiff) Toast.show(`Chart tidied for playability (${fixes} tweak${fixes>1?'s':''})`, {once:true});
+  assignWords(runs, diff, song, diffKey);
 
-  // lane pitch ranges for the keyboard tint
-  const laneRanges = Array.from({length:diff.lanes},()=>({lo:1/0,hi:-1/0}));
-  for(const n of mel){ const r=laneRanges[n.lane]; r.lo=Math.min(r.lo,n.p); r.hi=Math.max(r.hi,n.p); }
+  let minP=127,maxP=0,noteCount=0;
+  for(const r of runs) for(const n of r.notes){ minP=Math.min(minP,n.p); maxP=Math.max(maxP,n.p); noteCount++; }
+  if(!noteCount){ minP=48; maxP=72; }
 
-  let minP=127,maxP=0;
-  for(const n of mel){ minP=Math.min(minP,n.p); maxP=Math.max(maxP,n.p); }
-  for(const n of backing){ minP=Math.min(minP,n.p); }
-  if(mel.length===0){ minP=48; maxP=72; }
+  const lastRun=runs[runs.length-1];
+  const lastN=lastRun? lastRun.notes[lastRun.notes.length-1] : {t:0,d:0};
+  const lastB=backing.length? backing[backing.length-1] : {t:0,d:0};
+  const meanWPM=runs.length? runs.reduce((a,r)=>a+r.requiredWPM,0)/runs.length : 0;
 
-  const lastMel = mel.length? mel[mel.length-1] : {t:0,d:0};
-  const lastBack = backing.length? backing[backing.length-1] : {t:0,d:0};
-  const duration = Math.max(lastMel.t+lastMel.d, lastBack.t+lastBack.d);
+  if(repaired>runs.length*0.15 && !customDiff)
+    Toast.show('This chart fights the '+(diff.label||diffKey)+' tier. A lower one may flow better.',{once:true});
 
   return {
-    song, diffKey, diff,
-    laneCount:diff.lanes,
-    notes:mel, backing, laneRanges,
-    minP, maxP, duration,
-    sig, spb: 60/((song.tempoMap&&song.tempoMap[0])? song.tempoMap[0][1] : (song.bpm||120)),
-    handSplit: Math.floor(diff.lanes/2),   // lanes below this index read as left hand
-    culled,
+    song, diffKey, diff, runs, backing,
+    minP, maxP, noteCount, culled, repaired,
+    meanWPM:Math.round(meanWPM),
+    duration:Math.max(lastN.t+lastN.d, lastB.t+lastB.d),
+    sig, spb:60/((song.tempoMap&&song.tempoMap[0])? song.tempoMap[0][1] : (song.bpm||120)),
   };
 }
 /* ============================================================
-   Renderer. Canvas 2D only, three layers:
-     highway (trails: faded fill, never cleared)
-     glow    (offscreen at 1/4 res, blurred, composited additively)
-     HUD     (cleared every frame; text and keys must never smear)
-   The visual playhead is derived from the audio clock every
-   frame (Game.dispTime), never integrated from frame deltas.
+   Renderer. Canvas 2D, three layers (trail highway, 1/4-res
+   additive glow, crisp HUD). Typography is the primary visual:
+   words fall, letters launch. Note-fall position is derived
+   from the audio clock every frame (d = (rt - dispTime) /
+   scrollTime), never integrated from frame deltas.
+   letterLaunch is the documented exemption: an event-triggered
+   130ms wall-clock transient driven by performance.now(), with
+   no musical meaning. Do not scale it by Game.speed.
    ============================================================ */
 
 const easeOut = t => 1-Math.pow(1-t,3);
+const easeIn  = t => t*t*t;
 
 const R = {
   W:0,H:0,dpr:1, hw:null,hud:null, glowCv:null,glow:null, filterOK:true,
-  laneCount:6, laneW:0, left:0, hitY:0, spawnY:60, kbY:0, kbH:110,
-  laneColor:[], laneRGB:[], laneDepth:[], sprites:[], glowSprites:[],
-  rings:[], shafts:[], popups:[], ticks:[], flashes:[],
+  hitY:0, spawnY:60, kbY:0, kbH:116, ribbonY:0, ribbonH:28,
+  rings:[], popups:[], ticks:[], launches:[], streaks:[],
   parts:[], partCap:300,
-  keyGlow:new Float32Array(128), keyDown:new Float32Array(128), keyTarget:new Uint8Array(128),
-  laneRep:[], kb:null, drawFrom:0,
+  ribbonGlow:new Float32Array(128),
+  downChars:new Set(), wrongFlash:{},
+  kbRows:null, drawFrom:0,
   ladder:0, fpsBuf:[], lastLadderT:0, lastFrameT:0,
-  bloomDropUntil:0, comboPulseT:0, lastCombo:0, meanOff:0,
+  bloomDropUntil:0, comboPulseT:0, lastCombo:0, meanOff:0, offSum:0, offN:0,
+  punchT:0, punchBig:false,
+
+  approach(){
+    const s=Save.data.settings;
+    if(s.relaxed) return 4.5;
+    if(s.approachOverride>0) return s.approachOverride;
+    return Game.chart? Game.chart.diff.approachTime : 2.6;
+  },
 
   init(chart){
     const cvh=$('#cvHw'), cvu=$('#cvHud');
     this.hw=cvh.getContext('2d'); this.hud=cvu.getContext('2d');
-    this.chart=chart; this.laneCount=chart.laneCount;
-    this.rings=[]; this.shafts=[]; this.popups=[]; this.ticks=[]; this.flashes=[];
-    this.keyGlow.fill(0); this.keyDown.fill(0); this.keyTarget.fill(0);
+    this.chart=chart;
+    this.rings=[]; this.popups=[]; this.ticks=[]; this.launches=[]; this.streaks=[];
+    this.ribbonGlow.fill(0); this.downChars.clear(); this.wrongFlash={};
     this.drawFrom=0; this.ladder=0; this.fpsBuf=[]; this.meanOff=0; this.offSum=0; this.offN=0;
     this.parts=Array.from({length:300},()=>({active:false}));
     this.partCap = REDUCED? 150 : 300;
     this.filterOK = typeof this.hw.filter === 'string';
+    this.kbRows = LayoutMap.rows();
     this.resize();
-    // one clean slate for the trail layer
     this.hw.fillStyle='#0A0B0F'; this.hw.fillRect(0,0,this.W,this.H);
   },
 
@@ -984,129 +1473,78 @@ const R = {
     const cvh=$('#cvHw'), cvu=$('#cvHud');
     this.W=innerWidth; this.H=innerHeight;
     this.dpr=Math.min(devicePixelRatio||1,2);
-    cvh.width=this.W; cvh.height=this.H;                       // trails at 1x: cheaper, and it glows anyway
+    cvh.width=this.W; cvh.height=this.H;
     cvu.width=this.W*this.dpr; cvu.height=this.H*this.dpr;
     this.hud.setTransform(this.dpr,0,0,this.dpr,0,0);
     const gs = this.ladder>=1 ? 6 : 4;
     this.glowCv=document.createElement('canvas');
     this.glowCv.width=Math.ceil(this.W/gs); this.glowCv.height=Math.ceil(this.H/gs);
     this.glow=this.glowCv.getContext('2d'); this.glowScale=1/gs;
-    this.kbH=clamp(this.H*0.16,90,130); this.kbY=this.H-this.kbH; this.hitY=this.kbY-46;
-    const lw=Math.min(this.W*0.86, 118*this.laneCount);
-    this.left=(this.W-lw)/2; this.laneW=lw/this.laneCount;
-    this._makeColors(); this._makeSprites(); this._layoutKeys();
+    this.kbH=clamp(this.H*0.15,96,124); this.kbY=this.H-this.kbH;
+    this.ribbonY=this.kbY-this.ribbonH-6; this.hitY=this.ribbonY-46;
   },
 
-  _makeColors(){
-    const ch=this.chart;
-    this.laneColor=[]; this.laneRGB=[]; this.laneDepth=[];
-    for(let l=0;l<this.laneCount;l++){
-      const base=LANE_COLORS[l%LANE_COLORS.length];
-      // subliminal hand-split cue: left lanes 8% cooler, right 8% warmer
-      const shifted = l<ch.handSplit ? mixHex(base,'#38BDF8',0.08) : mixHex(base,'#FB7185',0.08);
-      this.laneRGB.push(shifted);
-      this.laneColor.push(rgbCss(...shifted));
-      const steps=[];  // depth-desaturated colours precomputed; never per frame
-      for(let k=0;k<8;k++){
-        const d=k/7, bg=hexRgb('#12141C');
-        steps.push(rgbCss(lerp(shifted[0],bg[0],0.5*d), lerp(shifted[1],bg[1],0.5*d), lerp(shifted[2],bg[2],0.5*d)));
-      }
-      this.laneDepth.push(steps);
-    }
-  },
-
-  _shapePath(c,shape,s){
-    c.beginPath();
-    if(shape==='circle') c.arc(0,0,s,0,7);
-    else if(shape==='square') c.rect(-s*0.88,-s*0.88,s*1.76,s*1.76);
-    else if(shape==='diamond'){ c.moveTo(0,-s*1.1); c.lineTo(s*1.1,0); c.lineTo(0,s*1.1); c.lineTo(-s*1.1,0); }
-    else { const n=shape==='triangle'?3:shape==='pentagon'?5:6;
-      for(let i=0;i<n;i++){ const a=-Math.PI/2+i*2*Math.PI/n; c[i?'lineTo':'moveTo'](Math.cos(a)*s*1.06,Math.sin(a)*s*1.06); } }
-    c.closePath();
-  },
-
-  _makeSprites(){
-    this.sprites=[]; this.glowSprites=[];
-    const S=96;
-    for(let l=0;l<this.laneCount;l++){
-      const col=this.laneRGB[l], shape=LANE_SHAPES[l%LANE_SHAPES.length];
-      const cv=document.createElement('canvas'); cv.width=cv.height=S;
-      const c=cv.getContext('2d'); c.translate(S/2,S/2);
-      const g=c.createRadialGradient(0,-6,4,0,0,40);
-      g.addColorStop(0,rgbCss(lerp(col[0],255,.7),lerp(col[1],255,.7),lerp(col[2],255,.7)));
-      g.addColorStop(0.55,rgbCss(...col));
-      g.addColorStop(1,rgbCss(col[0]*.55,col[1]*.55,col[2]*.55));
-      c.fillStyle=g; this._shapePath(c,shape,34); c.fill();
-      c.strokeStyle='rgba(255,255,255,.35)'; c.lineWidth=2; c.stroke();
-      this.sprites.push(cv);
-      const gv=document.createElement('canvas'); gv.width=gv.height=S;
-      const gc=gv.getContext('2d'); gc.translate(S/2,S/2);
-      const gg=gc.createRadialGradient(0,0,2,0,0,46);
-      gg.addColorStop(0,rgbCss(...col,0.9)); gg.addColorStop(1,rgbCss(...col,0));
-      gc.fillStyle=gg; gc.fillRect(-S/2,-S/2,S,S);
-      this.glowSprites.push(gv);
-    }
-  },
-
-  _layoutKeys(){
-    const ch=this.chart;
-    let lo=Math.floor(ch.minP/12)*12, hi=Math.ceil((ch.maxP+1)/12)*12-1;
-    while(hi-lo<29){ lo-=12; if(hi-lo<29) hi+=12; }
-    const isW=m=>[0,2,4,5,7,9,11].includes(m%12);
-    const whites=[]; for(let m=lo;m<=hi;m++) if(isW(m)) whites.push(m);
-    const kw=this.W/whites.length;
-    const wx={}; whites.forEach((m,i)=>wx[m]=i*kw);
-    this.kb={lo,hi,whites,kw,wx,isW};
-    // the letter for a lane sits on the white key nearest its busiest pitch
-    this.laneRep=[];
-    for(let l=0;l<this.laneCount;l++){
-      const ns=ch.notes.filter(n=>n.lane===l);
-      if(!ns.length){ this.laneRep.push(null); continue; }
-      let p=ns[Math.floor(ns.length/2)].p; while(!isW(p)) p--;
-      this.laneRep.push(clamp(p,lo,hi));
-    }
-  },
-
-  laneX(l,d){  // gentle perspective toward the vanishing point
-    const cx=this.left+this.laneW*(l+0.5), mid=this.W/2;
-    return mid+(cx-mid)*(1-0.45*clamp(d,0,1));
-  },
+  xOf(idx){ return this.W/2 + Math.sin(idx*Math.PI/2)*0.08*this.W; },
   yAt(d){ return this.hitY-d*(this.hitY-this.spawnY); },
+  pitchX(p){
+    const ch=this.chart, lo=ch.minP-2, hi=ch.maxP+2;
+    return this.W*0.1 + clamp((p-lo)/Math.max(hi-lo,1),0,1)*this.W*0.8;
+  },
+  // per-letter hand colouring: left cooler, right warmer
+  letterRGB(baseIdx, ch){
+    const base=LANE_COLORS[baseIdx%LANE_COLORS.length];
+    const c=ch.toLowerCase();
+    return KB_LEFT.has(c)? mixHex(base,'#38BDF8',0.08) : mixHex(base,'#FB7185',0.08);
+  },
 
-  /* -------- events from the Judge -------- */
-  onHit(note, judgement){
-    const x=this.laneX(note.lane,0), col=this.laneColor[note.lane];
-    this.rings.push({x,t0:performance.now(),color:col,perfect:judgement==='perfect'});
-    if(judgement==='perfect') this.shafts.push({x,t0:performance.now(),w:this.laneW*0.5});
-    this.flashes.push({lane:note.lane,t0:performance.now()});
-    this.spawnParts(judgement==='perfect'?'perfect':'hit',x,this.hitY,this.laneRGB[note.lane]);
-    this.popup(note.lane, judgement.toUpperCase(),
-      judgement==='perfect'?'#FFFFFF':judgement==='great'?col:'rgba(200,205,220,.75)');
-    this.keyGlow[note.p]=1;
+  /* -------- events from the Game -------- */
+  onFirstKey(run, judgement){
+    const x=run._x??this.xOf(run.idx);
+    this.rings.push({x,t0:performance.now(),color:'#FBBF24',perfect:judgement==='perfect'});
+    this.popup(x, judgement.toUpperCase(),
+      judgement==='perfect'?'#FFFFFF':judgement==='great'?'#FBBF24':'rgba(200,205,220,.75)');
     this.punchT=performance.now(); this.punchBig=judgement==='perfect';
   },
-  onMiss(note){
-    this.spawnParts('miss',this.laneX(note.lane,0),this.hitY,[120,124,138]);
-    this.popup(note.lane,'MISS','#FB7185');
+  onWrong(run, ch){ run.shakeT=performance.now(); this.wrongFlash[ch]=performance.now(); },
+  onOverhit(){ this.popup(this.W/2,'OOPS','rgba(251,113,133,.6)'); },
+  onGrace(run){
+    const x=run._x??this.xOf(run.idx);
+    this.popup(x,'LATE','rgba(150,155,170,.8)');
+    this.spawnParts('miss',x,this.hitY,[120,124,138]);
   },
-  onOverhit(lane){ this.popup(lane,'OOPS','rgba(251,113,133,.6)'); },
-  addTick(off){  // live timing meter: left = early, right = late
+  onClean(run, txt){
+    const x=run? (run._x??this.xOf(run.idx)) : this.W/2;
+    this.popup(x, txt||'CLEAN','#FFFFFF');
+  },
+  addTick(off){
     this.ticks.push({off,t0:performance.now()});
-    this.offSum=(this.offSum||0)+off; this.offN=(this.offN||0)+1; this.meanOff=this.offSum/this.offN;
+    this.offSum+=off; this.offN++; this.meanOff=this.offSum/this.offN;
   },
-  popup(lane,text,color){
-    const mine=this.popups.filter(p=>p.lane===lane);
-    if(mine.length>=3) this.popups.splice(this.popups.indexOf(mine[0]),1);
-    this.popups.push({lane,text,color,t0:performance.now()});
+  popup(x,text,color){
+    if(this.popups.length>=8) this.popups.shift();
+    this.popups.push({x,text,color,t0:performance.now()});
   },
-  laneKeyDown(lane){ const p=this.laneRep[lane]; if(p!=null) this.keyTarget[p]=1; this._laneHeld=this._laneHeld||[]; this._laneHeld[lane]=p; },
-  laneKeyUp(lane){ const p=(this._laneHeld||[])[lane]; if(p!=null) this.keyTarget[p]=0; },
-  keyDownPitch(p){ this.keyTarget[p]=1; }, keyUpPitch(p){ this.keyTarget[p]=0; },
+  charDown(ch){ this.downChars.add(ch); },
+  charUp(ch){ this.downChars.delete(ch); },
   comboBreakVis(){
-    if(!REDUCED) { const g=$('#game'); g.classList.remove('shake'); void g.offsetWidth; g.classList.add('shake'); }
+    if(!REDUCED){ const g=$('#game'); g.classList.remove('shake'); void g.offsetWidth; g.classList.add('shake'); }
     $('#vignette').style.opacity=0;
     const d=$('#dimmer'); d.style.opacity=0.25; setTimeout(()=>d.style.opacity=0,90);
     this.bloomDropUntil=performance.now()+400;
+  },
+
+  // the signature: the typed letter detaches and dives to the hit line
+  letterLaunch(run, i){
+    const lay=run._layout;
+    const x = lay? lay.xs[i] : (run._x??this.xOf(run.idx));
+    const y = lay? lay.y : this.yAt(0.3);
+    const size = lay? lay.size : 40;
+    const n=run.notes[i];
+    this.launches.push({
+      ch:run.word[i], x, y0:y, size,
+      rgb:this.letterRGB(run.idx, run.word[i]),
+      t0:performance.now(), p:n.p, dur:Math.max(n.rd,0.3),
+    });
   },
 
   spawnParts(kind,x,y,rgb){
@@ -1116,11 +1554,11 @@ const R = {
     for(const p of this.parts){
       if(spawned>=n) break; if(p.active) continue;
       p.active=true; p.x=x; p.y=y; p.age=0; p.rgb=rgb; p.kind=kind;
-      if(kind==='miss'){ p.vx=(Math.random()-.5)*40; p.vy=30+Math.random()*40; p.g=300; p.life=.5; p.size=2.5; }
-      else if(kind==='ember'){ p.vx=(Math.random()-.5)*18; p.vy=-30-Math.random()*20; p.g=-8; p.life=1.2; p.size=2; }
+      if(kind==='miss'){ p.vx=(Math.random()-.5)*40; p.vy=30+Math.random()*40; p.g=300; p.life=.5; p.size=2.5; p.white=false; }
+      else if(kind==='ember'){ p.vx=(Math.random()-.5)*18; p.vy=-30-Math.random()*20; p.g=-8; p.life=1.2; p.size=2; p.white=false; }
       else { const a=Math.random()*Math.PI*2, v=60+Math.random()*140;
         p.vx=Math.cos(a)*v; p.vy=Math.sin(a)*v-30; p.g=140; p.life=.4; p.size=kind==='perfect'?3.4:2.8;
-        if(kind==='perfect') p.white=Math.random()<.6; else p.white=false; }
+        p.white = kind==='perfect' && Math.random()<.6; }
       spawned++;
     }
     if(kind==='perfect') for(let i=0;i<4;i++) this.spawnParts('ember',x+(Math.random()-.5)*20,y,rgb);
@@ -1130,7 +1568,6 @@ const R = {
   frame(){
     const now=performance.now(), dt=this.lastFrameT? Math.min((now-this.lastFrameT)/1000,0.1):0.016;
     this.lastFrameT=now;
-    // performance ladder: degrade one step per 2s under 50fps; never restore mid-song
     this.fpsBuf.push(dt); if(this.fpsBuf.length>60) this.fpsBuf.shift();
     const avg=this.fpsBuf.reduce((a,b)=>a+b,0)/this.fpsBuf.length;
     if(this.fpsBuf.length>=60 && 1/avg<50 && this.ladder<5 && now-this.lastLadderT>2000){
@@ -1138,22 +1575,19 @@ const R = {
       if(this.ladder===1) this.resize();
       Toast.show('Reduced effects to keep timing accurate.',{once:true});
     }
-    const disp=Game.dispTime();
-    const ch=this.chart, hw=this.hw, g=this.glow, scrollT=Save.data.settings.scroll;
+    const disp=Game.dispTime(), hw=this.hw, g=this.glow, scrollT=this.approach();
     const combo=Game.combo;
     if(combo!==this.lastCombo){ this.comboPulseT=now; this.lastCombo=combo; }
 
-    // 1. trail fade (or hard clear at ladder 5)
     if(this.ladder>=5){ hw.fillStyle='#0A0B0F'; hw.fillRect(0,0,this.W,this.H); }
     else { hw.fillStyle='rgba(8,9,13,0.32)'; hw.fillRect(0,0,this.W,this.H); }
 
-    // 2. breathing background: FFT-driven radial at the vanishing point
     if(!REDUCED){
       const e=AE.bandLow()*0.12;
       if(e>0.01){ const bg=hw.createRadialGradient(this.W/2,this.spawnY,10,this.W/2,this.spawnY,this.W*0.5);
         bg.addColorStop(0,`rgba(56,120,150,${e})`); bg.addColorStop(1,'rgba(0,0,0,0)');
         hw.fillStyle=bg; hw.fillRect(0,0,this.W,this.H*0.6); }
-      if(combo>=20){  // slow-rotating rays behind the vanishing point
+      if(combo>=20){
         hw.save(); hw.translate(this.W/2,this.spawnY); hw.rotate(now/9000);
         hw.strokeStyle='rgba(251,191,36,0.04)'; hw.lineWidth=26;
         for(let i=0;i<6;i++){ hw.rotate(Math.PI/3); hw.beginPath(); hw.moveTo(0,60); hw.lineTo(0,this.H*0.5); hw.stroke(); }
@@ -1164,21 +1598,17 @@ const R = {
     g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,this.glowCv.width,this.glowCv.height);
     g.setTransform(this.glowScale,0,0,this.glowScale,0,0);
 
-    // 3. lane guides
-    hw.strokeStyle='rgba(255,255,255,0.06)'; hw.lineWidth=1;
-    for(let l=0;l<=this.laneCount;l++){
-      const bx=this.left+this.laneW*l, mid=this.W/2;
-      hw.beginPath(); hw.moveTo(bx,this.hitY); hw.lineTo(mid+(bx-mid)*0.55,this.spawnY); hw.stroke();
-    }
-    if(combo>=30){  // travelling light pulse running toward the player
-      const ph=(now/900)%1, d=1-ph, y=this.yAt(d);
-      g.fillStyle='rgba(251,191,36,0.5)';
-      for(let l=0;l<=this.laneCount;l++){ const bx=this.left+this.laneW*l, mid=this.W/2;
-        g.fillRect(mid+(bx-mid)*(1-0.45*d)-2,y-8,4,16); }
+    // two soft light edges bound the word stream, converging for depth
+    hw.strokeStyle='rgba(255,255,255,0.05)'; hw.lineWidth=1.5;
+    for(const s of [-1,1]){
+      hw.beginPath();
+      hw.moveTo(this.W/2+s*this.W*0.30,this.hitY);
+      hw.lineTo(this.W/2+s*this.W*0.17,this.spawnY);
+      hw.stroke();
     }
 
-    // 4. hit line: the visual anchor. Pulses on the beat, punches on hits.
-    const beatPhase=((disp/ch.spb)%1+1)%1, beatEnv=Math.exp(-beatPhase*5);
+    // hit line: pulses on the beat, punches on first keys
+    const beatPhase=((disp/this.chart.spb)%1+1)%1, beatEnv=Math.exp(-beatPhase*5);
     let punch=0;
     if(this.punchT && now-this.punchT<50) punch=(this.punchBig?0.10:0.06)*(1-(now-this.punchT)/50);
     const hlA=0.55+0.08*beatEnv+punch*2;
@@ -1186,23 +1616,18 @@ const R = {
     grad.addColorStop(0,'rgba(251,191,36,0)'); grad.addColorStop(0.66,`rgba(251,191,36,${0.22*hlA})`);
     grad.addColorStop(0.72,`rgba(255,240,200,${0.9*hlA})`); grad.addColorStop(1,'rgba(251,191,36,0)');
     hw.fillStyle=grad;
-    const punchScaleY=1+punch;
-    hw.save(); hw.translate(0,this.hitY); hw.scale(1,punchScaleY); hw.translate(0,-this.hitY);
-    hw.fillRect(this.left-20,this.hitY-40,this.laneW*this.laneCount+40,60);
+    hw.save(); hw.translate(0,this.hitY); hw.scale(1,1+punch); hw.translate(0,-this.hitY);
+    hw.fillRect(this.W*0.08,this.hitY-40,this.W*0.84,60);
     hw.restore();
     g.fillStyle=`rgba(251,191,36,${0.5*hlA})`;
-    g.fillRect(this.left-20,this.hitY-5,this.laneW*this.laneCount+40,10);
+    g.fillRect(this.W*0.08,this.hitY-5,this.W*0.84,10);
 
-    // 5. notes
-    this._drawNotes(disp,scrollT,now,beatEnv);
-
-    // 6. rings, shafts, lane flashes
+    this._drawWords(disp,scrollT,now);
+    this._drawLaunches(now,g);
     this._drawFx(now,g,hw);
-
-    // 7. particles (glow layer, so they bloom)
     this._drawParts(dt,g);
+    this._drawRibbon(dt,g,hw);
 
-    // 8. bloom composite
     if(this.ladder<4){
       let a=lerp(0.35,0.75,clamp(combo/30,0,1));
       if(now<this.bloomDropUntil) a=0.18;
@@ -1214,69 +1639,114 @@ const R = {
       hw.restore();
     }
 
-    // 9. HUD
     this._drawHud(disp,now,dt,combo);
-
-    // 10. vignette follows combo
     $('#vignette').style.opacity=(clamp(combo/30,0,1)*0.35).toFixed(3);
   },
 
-  _drawNotes(disp,scrollT,now,beatEnv){
-    const ch=this.chart, hw=this.hw, g=this.glow, notes=Game.notes;
-    while(this.drawFrom<notes.length){
-      const n=notes[this.drawFrom];
-      const gone = n.judged==='hit' ? !n.holdActive && (!n.hold || disp>n.rt+n.rd)
-                 : n.rt+n.rd < disp-0.6;
-      if(gone) this.drawFrom++; else break;
+  _drawWords(disp,scrollT,now){
+    const hw=this.hw, g=this.glow, runs=Game.runs;
+    while(this.drawFrom<runs.length){
+      const r=runs[this.drawFrom];
+      if(r.done && r.rt<disp-0.5) this.drawFrom++; else break;
     }
-    const baseS=clamp(this.laneW*0.60,26,54);
-    for(let i=this.drawFrom;i<notes.length;i++){
-      const n=notes[i];
-      if(n.rt>disp+scrollT+0.4) break;
-      if(n.judged==='hit' && !n.holdActive && !n.hold) continue;
-      let d=(n.rt-disp)/scrollT;
-      const spawnAge=disp-(n.rt-scrollT);
-      let alpha=(1-0.55*clamp(d,0,1))*clamp(spawnAge/0.2,0,1);   // fade in, recede into haze
-      if(n.judged==='miss') alpha*=0.35;
-      if(d<-0.35 && !n.holdActive) continue;
-      const scale=(1-0.38*clamp(d,0,1))*(1+0.03*beatEnv);
-      const x=this.laneX(n.lane,d);
-      let y=this.yAt(d);
-      const stepCol=this.laneDepth[n.lane][this.ladder>=3?0:clamp(Math.round(clamp(d,0,1)*7),0,7)];
-      if(n.hold){
-        const d2=(n.rt+n.rd-disp)/scrollT;
-        const y2=this.yAt(clamp(d2,-0.05,1)); const x2=this.laneX(n.lane,clamp(d2,0,1));
-        let hy=y; if(n.holdActive){ hy=this.hitY; }
-        const wTop=baseS*0.5*(1-0.38*clamp(d2,0,1));
-        hw.save(); hw.globalAlpha=alpha*0.85;
-        const rg=hw.createLinearGradient(0,y2,0,hy);
-        const ph=(now/1000*60)%40/40;   // gradient scrolls at 60px/s
-        rg.addColorStop(0,stepCol); rg.addColorStop(clamp(0.5+0.3*Math.sin(ph*6.28),0.05,0.95),'rgba(255,255,255,0.55)'); rg.addColorStop(1,stepCol);
-        hw.fillStyle=rg;
-        hw.beginPath();
-        hw.moveTo(x2-wTop,y2); hw.lineTo(x2+wTop,y2); hw.lineTo(x+baseS*0.5,hy); hw.lineTo(x-baseS*0.5,hy);
-        hw.closePath(); hw.fill();
-        if(n.holdActive){  // fill with white from the line upward + feed particles
-          const prog=clamp((disp-n.rt)/n.rd,0,1);
-          hw.fillStyle='rgba(255,255,255,0.75)';
-          const fy=lerp(this.hitY,y2,prog);
-          hw.fillRect(x-baseS*0.28,fy,baseS*0.56,this.hitY-fy);
-          if(Math.random()<0.5) this.spawnParts('hit',x,this.hitY,this.laneRGB[n.lane]);
-          this.keyGlow[n.p]=1;
-        }
-        hw.restore();
-        g.globalAlpha=alpha*0.5; g.drawImage(this.glowSprites[n.lane],x2-wTop,y2-wTop,wTop*2,wTop*2); g.globalAlpha=1;
-        if(!n.holdActive||disp<n.rt) y=hy; else continue;
+    const locked=Game.activeRun;
+    for(let i=this.drawFrom;i<runs.length;i++){
+      const run=runs[i]; run.idx=i;
+      if(run.rt>disp+scrollT+0.5) break;
+      if(run.done) continue;
+      let d=(run.rt-disp)/scrollT;
+      const spawnAge=disp-(run.rt-scrollT);
+      const dc=clamp(d,0,1);
+      const y=this.yAt(Math.max(d,0));          // a word waits ON the line until its deadline
+      const size=lerp(64,18,dc)*clamp(this.W/900,0.68,1);
+      const order=i-Game.runPtr;
+      let alpha=(1-0.55*dc)*clamp(spawnAge/0.2,0,1)
+               *(order<=0?1: order===1?0.55: order===2?0.30:0.18);
+      if(locked && run!==locked) alpha*=0.45;
+      let x=run._x=this.xOf(i);
+      if(run.shakeT && now-run.shakeT<90) x+=Math.sin((now-run.shakeT)/6)*3;
+
+      hw.save();
+      hw.font=`600 ${size}px -apple-system,system-ui,sans-serif`;
+      const disp2=run.word+(run.hyphen?'-':'');
+      const widths=[...disp2].map(ch=>hw.measureText(ch).width);
+      const tracking=size*0.04;
+      const total=widths.reduce((a,b)=>a+b,0)+tracking*(disp2.length-1);
+      let lx=x-total/2;
+      const isActive=run===locked;
+      const xs=[]; const caret=isActive? Game.caret : 0;
+      for(let k=0;k<disp2.length;k++){
+        const ch=disp2[k]; xs.push(lx+widths[k]/2);
+        const isHyphen=k>=run.word.length;
+        const typed=isActive && k<caret;
+        const isNext=isActive && k===caret;
+        const rgb=this.letterRGB(i,ch==='-'?'a':ch);
+        if(isHyphen){ hw.fillStyle=`rgba(150,155,170,${0.5*alpha})`; }
+        else if(typed){ hw.fillStyle=`rgba(160,164,178,${0.25*alpha})`; }
+        else if(isNext){
+          const pu=0.7+0.3*Math.sin(now/110);
+          hw.fillStyle=rgbCss(lerp(rgb[0],255,.6),lerp(rgb[1],255,.6),lerp(rgb[2],255,.6),alpha);
+          g.fillStyle=rgbCss(...rgb,0.7*alpha*pu);
+          g.fillRect(lx-2,y-size*0.8,widths[k]+4,size);
+        } else hw.fillStyle=rgbCss(...rgb,alpha);
+        hw.fillText(ch,lx,y);
+        lx+=widths[k]+tracking;
       }
-      const s=baseS*scale;
-      hw.save(); hw.globalAlpha=alpha;
-      hw.drawImage(this.sprites[n.lane],x-s/2,y-s/2,s,s);
-      hw.restore();
-      const gc=(1-clamp(d,0,1)); const gs=s*1.7;   // glow contribution (1-d)^2
-      g.globalAlpha=alpha*gc*gc;
-      g.drawImage(this.glowSprites[n.lane],x-gs/2,y-gs/2,gs,gs);
+      run._layout={xs, y:y-size*0.35, size};
+      if(isActive){
+        // caret + progress underline
+        const cx = caret<xs.length? xs[caret]-widths[Math.min(caret,widths.length-1)]/2-tracking/2 : lx;
+        hw.fillStyle=`rgba(255,255,255,${0.85*alpha})`;
+        hw.fillRect(cx-1,y-size*0.85,2,size*0.95);
+        hw.fillStyle=`rgba(255,255,255,${0.7*alpha})`;
+        hw.fillRect(x-total/2,y+size*0.18,total*clamp(caret/run.len,0,1),2);
+        hw.fillStyle='rgba(255,255,255,0.12)';
+        hw.fillRect(x-total/2,y+size*0.18,total,1);
+      }
+      // untyped words feed the glow faintly so the stream blooms
+      g.globalAlpha=alpha*(1-dc)*(1-dc)*0.5;
+      g.font=`600 ${size}px -apple-system,system-ui,sans-serif`;
+      g.fillStyle=rgbCss(...this.letterRGB(i,run.word[0]),0.8);
+      g.fillText(run.word,x-total/2,y);
       g.globalAlpha=1;
+      hw.restore();
     }
+  },
+
+  _drawLaunches(now,g){
+    const hw=this.hw;
+    this.launches=this.launches.filter(L=>{
+      const u=(now-L.t0)/130;                 // wall clock, deliberately not Game.speed scaled
+      if(u>=1){
+        this.spawnParts('hit',L.x,this.hitY,L.rgb);
+        this.streaks.push({x:L.x,tx:this.pitchX(L.p),t0:now});
+        this.ribbonGlow[L.p]=1; L.done=true;
+        return false;
+      }
+      const y=lerp(L.y0,this.hitY,easeIn(u));
+      const s=L.size*lerp(1,0.5,u);
+      const bright=lerp(0.7,1,u);
+      hw.save();
+      hw.font=`700 ${s}px -apple-system,system-ui,sans-serif`;
+      hw.textAlign='center';
+      hw.fillStyle=rgbCss(lerp(L.rgb[0],255,bright*0.7),lerp(L.rgb[1],255,bright*0.7),lerp(L.rgb[2],255,bright*0.7));
+      hw.fillText(L.ch,L.x,y);
+      hw.restore();
+      g.font=`700 ${s}px -apple-system,system-ui,sans-serif`;
+      g.textAlign='center';
+      g.fillStyle=rgbCss(...L.rgb,0.9);
+      g.fillText(L.ch,L.x,y);
+      g.textAlign='left';
+      return true;
+    });
+    this.streaks=this.streaks.filter(s=>{
+      const u=(now-s.t0)/160; if(u>=1) return false;
+      const x=lerp(s.x,s.tx,easeOut(u));
+      g.strokeStyle=`rgba(255,230,170,${0.7*(1-u)})`;
+      g.lineWidth=3;
+      g.beginPath(); g.moveTo(s.x,this.hitY); g.lineTo(x,lerp(this.hitY,this.ribbonY,easeOut(u))); g.stroke();
+      return true;
+    });
   },
 
   _drawFx(now,g,hw){
@@ -1286,7 +1756,6 @@ const R = {
       hw.save(); hw.globalCompositeOperation='lighter'; hw.lineWidth=lw;
       if(r.perfect){
         hw.globalAlpha=a*0.8;
-        // pure R/G/B rings at small offsets recombine white and fringe at the edges
         for(const [c,ox] of [['#FF0000',-2],['#00FF00',0],['#0000FF',2]]){
           hw.strokeStyle=c; hw.beginPath(); hw.arc(r.x+ox,this.hitY,rad,0,7); hw.stroke(); }
         hw.globalAlpha=a; hw.strokeStyle='#FFFFFF'; hw.beginPath(); hw.arc(r.x,this.hitY,rad*0.55,0,7); hw.stroke();
@@ -1298,27 +1767,13 @@ const R = {
       g.beginPath(); g.arc(r.x,this.hitY,rad,0,7); g.stroke(); g.globalAlpha=1;
       return true;
     });
-    this.shafts=this.shafts.filter(s=>{
-      const u=(now-s.t0)/130; if(u>=1) return false;
-      const gr=g.createLinearGradient(0,this.hitY-200,0,this.hitY);
-      gr.addColorStop(0,'rgba(255,255,255,0)'); gr.addColorStop(1,`rgba(255,255,255,${0.9*(1-u)})`);
-      g.fillStyle=gr; g.fillRect(s.x-s.w/2,this.hitY-200,s.w,200);
-      return true;
-    });
-    this.flashes=this.flashes.filter(f=>{
-      const u=(now-f.t0)/150; if(u>=1) return false;
-      const x=this.laneX(f.lane,0);
-      g.fillStyle=rgbCss(...this.laneRGB[f.lane],0.35*(1-u));
-      g.fillRect(x-this.laneW/2,this.hitY-160,this.laneW,160);
-      return true;
-    });
   },
 
   _drawParts(dt,g){
     let active=0;
     for(const p of this.parts){
       if(!p.active) continue;
-      if(++active>this.partCap || this.ladder>=2 && active>150){ p.active=false; continue; }
+      if(++active>this.partCap || (this.ladder>=2 && active>150)){ p.active=false; continue; }
       p.age+=dt; if(p.age>=p.life){ p.active=false; continue; }
       p.vy+=p.g*dt; p.x+=p.vx*dt; p.y+=p.vy*dt;
       const u=p.age/p.life;
@@ -1327,23 +1782,42 @@ const R = {
     }
   },
 
+  _drawRibbon(dt,g,hw){
+    const y=this.ribbonY, h=this.ribbonH;
+    hw.fillStyle='#10131C'; hw.fillRect(0,y,this.W,h);
+    const gr=hw.createLinearGradient(0,y,this.W,y);
+    gr.addColorStop(0,'rgba(56,189,248,0.06)'); gr.addColorStop(1,'rgba(251,113,133,0.06)');
+    hw.fillStyle=gr; hw.fillRect(0,y,this.W,h);
+    hw.strokeStyle='rgba(255,255,255,0.07)'; hw.strokeRect(0.5,y+0.5,this.W-1,h-1);
+    const held=Game.hold? Game.hold.note.p : -1;
+    for(let p=0;p<128;p++){
+      if(p===held) this.ribbonGlow[p]=1;
+      else if(this.ribbonGlow[p]>0) this.ribbonGlow[p]=Math.max(0,this.ribbonGlow[p]-dt/0.9);
+      const v=this.ribbonGlow[p]; if(v<=0.01) continue;
+      const x=this.pitchX(p);
+      hw.fillStyle=`rgba(255,230,170,${0.85*v})`;
+      hw.fillRect(x-2,y+2,4,h-4);
+      g.fillStyle=`rgba(255,210,120,${0.8*v})`;
+      g.fillRect(x-3,y,6,h);
+    }
+  },
+
   _drawHud(disp,now,dt,combo){
     const c=this.hud, ch=this.chart;
     c.clearRect(0,0,this.W,this.H);
-    this._drawKeyboard(c,disp,dt);
+    this._drawQwerty(c,now);
 
-    // score & co
     c.textAlign='right'; c.fillStyle='#E8EAF2'; c.font='600 22px -apple-system,system-ui,sans-serif';
     c.fillText(Game.score.toLocaleString(), this.W-18, 34);
     c.textAlign='left'; c.fillStyle='#9AA1B5'; c.font='500 14px -apple-system,system-ui,sans-serif';
     c.fillText(Game.accuracy().toFixed(1)+'%', 18, 32);
+    const wpm=Game.wpm();
+    if(wpm>0){ c.fillStyle='#5A6072'; c.fillText(Math.round(wpm)+' wpm', 18, 50); }
     c.fillStyle='#5A6072'; c.font='500 12px -apple-system,system-ui,sans-serif';
-    c.fillText(ch.song.title + (Game.speed!==1? `  ${Math.round(Game.speed*100)}%`:''), 18, 50);
-    // progress
-    const prog=clamp(disp/ (ch.duration/Game.speed),0,1);
+    c.fillText(ch.song.title + (Game.speed!==1? `  ${Math.round(Game.speed*100)}%`:''), 18, wpm>0?68:50);
+    const prog=clamp(disp/(ch.duration/Game.speed),0,1);
     c.fillStyle='rgba(255,255,255,.08)'; c.fillRect(this.W/2-110,20,220,3);
     c.fillStyle='#FBBF24'; c.fillRect(this.W/2-110,20,220*prog,3);
-    // combo
     if(combo>1){
       const pu=clamp((now-this.comboPulseT)/120,0,1), sc=lerp(1.25,1,easeOut(pu));
       c.save(); c.translate(this.W/2,86); c.scale(sc,sc);
@@ -1355,32 +1829,30 @@ const R = {
     if(Game.mult>1){ c.textAlign='right'; c.fillStyle='#FBBF24'; c.font='700 16px -apple-system,system-ui,sans-serif';
       c.fillText('x'+Game.mult, this.W-18, 56); }
 
-    // judgement popups: overshoot then settle, rise and fade
     c.textAlign='center';
     this.popups=this.popups.filter(p=>{
       const age=now-p.t0; if(age>500) return false;
       const u=age/500, sc=age<120? lerp(1.4,1,age/120):1;
-      const x=this.laneX(p.lane,0), y=this.hitY-40-30*easeOut(u);
-      c.save(); c.globalAlpha=1-u; c.translate(x,y); c.scale(sc,sc);
+      const y=this.hitY-40-30*easeOut(u);
+      c.save(); c.globalAlpha=1-u; c.translate(p.x,y); c.scale(sc,sc);
       c.fillStyle=p.color; c.font='800 17px -apple-system,system-ui,sans-serif';
       c.fillText(p.text,0,0); c.restore();
       return true;
     });
 
-    // live timing meter: every hit drops a tick, left = early right = late
-    const mw=200, mx=this.W/2-mw/2, my=this.hitY+26;
+    // first-keystroke timing meter
+    const mw=200, mx=this.W/2-mw/2, my=this.hitY+24;
     c.fillStyle='rgba(255,255,255,.07)'; c.fillRect(mx,my,mw,4);
     c.fillStyle='rgba(255,255,255,.25)'; c.fillRect(this.W/2-1,my-2,2,8);
     this.ticks=this.ticks.filter(t=>{
       const u=(now-t.t0)/2000; if(u>=1) return false;
-      const x=this.W/2+clamp(t.off/0.11,-1,1)*mw/2;
+      const x=this.W/2+clamp(t.off/0.14,-1,1)*mw/2;
       c.fillStyle=`rgba(251,191,36,${0.8*(1-u)})`; c.fillRect(x-1,my,2,4);
       return true;
     });
-    if(this.offN>2){ const x=this.W/2+clamp(this.meanOff/0.11,-1,1)*mw/2;
+    if(this.offN>2){ const x=this.W/2+clamp(this.meanOff/0.14,-1,1)*mw/2;
       c.fillStyle='#38BDF8'; c.beginPath(); c.moveTo(x,my-3); c.lineTo(x-3,my-8); c.lineTo(x+3,my-8); c.fill(); }
 
-    // countdown / captions / end
     const cd=Game.countdown();
     if(cd!=null){
       c.textAlign='center'; c.fillStyle='#E8EAF2'; c.font='800 90px -apple-system,system-ui,sans-serif';
@@ -1389,7 +1861,7 @@ const R = {
     if(Game.captions){
       let txt=null; for(const cap of Game.captions) if(disp>=cap.rt) txt=cap.t;
       if(txt){ c.textAlign='center'; c.font='500 17px -apple-system,system-ui,sans-serif';
-        c.fillStyle='rgba(232,234,242,.9)'; c.fillText(txt, this.W/2, this.hitY-130); }
+        c.fillStyle='rgba(232,234,242,.9)'; c.fillText(txt, this.W/2, this.hitY-150); }
     }
     if(Game.state==='ended'){
       c.textAlign='center'; c.fillStyle='rgba(232,234,242,.8)';
@@ -1398,89 +1870,87 @@ const R = {
     }
   },
 
-  _drawKeyboard(c,disp,dt){
-    const kb=this.kb, ch=this.chart; if(!kb) return;
-    // anticipation: keys for notes arriving within 300ms pulse faintly
-    const pulse=new Set();
-    for(let i=this.drawFrom;i<Game.notes.length;i++){
-      const n=Game.notes[i]; if(n.rt>disp+0.3) break;
-      if(!n.judged && n.rt>disp) pulse.add(n.p);
+  _drawQwerty(c,now){
+    const rows=this.kbRows||LAYOUTS.qwerty;
+    const kw=Math.min(46,this.W*0.8/10.5), kh=(this.kbH-30)/3;
+    const y0=this.kbY+6;
+    // what does the player need next?
+    let next=null, after=null, nextColor=[251,191,36];
+    const run=Game.activeRun;
+    if(run){
+      next=(run.word[Game.caret]||'').toLowerCase();
+      after=(run.word[Game.caret+1]||'').toLowerCase();
+      nextColor=this.letterRGB(run.idx,next||'a');
+    } else {
+      const r=Game.runs[Game.runPtr];
+      if(r && !r.done){ next=r.word[0].toLowerCase(); after=(r.word[1]||'').toLowerCase();
+        nextColor=this.letterRGB(r.idx??Game.runPtr,next); }
     }
-    for(let m=kb.lo;m<=kb.hi;m++){
-      const tgt=this.keyTarget[m]?1:0;
-      this.keyDown[m]+=(tgt-this.keyDown[m])*Math.min(dt/0.06,1);   // 60ms ease
-      this.keyGlow[m]=Math.max(0,this.keyGlow[m]-dt/0.4);           // 400ms light decay
-    }
-    const y=this.kbY, h=this.kbH, kw=kb.kw;
-    // lane tint ranges (which physical pitches each lane covers)
-    c.save();
-    // white keys
-    for(const m of kb.whites){
-      const x=kb.wx[m], down=this.keyDown[m], glow=this.keyGlow[m];
-      let lane=-1; ch.laneRanges.forEach((r,l)=>{ if(m>=r.lo&&m<=r.hi) lane=l; });
-      const mapped=lane>=0;
-      c.globalAlpha=mapped?1:0.4;
-      const dy=down*4;
-      c.fillStyle=`rgb(${232-down*70},${234-down*70},${242-down*60})`;
-      c.fillRect(x+1,y+dy,kw-2,h-dy);
-      if(mapped){ c.fillStyle=rgbCss(...this.laneRGB[lane],0.13+(pulse.has(m)?0.16*(0.5+0.5*Math.sin(performance.now()/90)):0));
-        c.fillRect(x+1,y+dy,kw-2,h-dy); }
-      if(glow>0){  // light emitted from the key's top edge
-        const gr=c.createLinearGradient(0,y-26,0,y+8);
-        const col=mapped? this.laneRGB[lane]:[255,255,255];
-        gr.addColorStop(0,rgbCss(...col,0)); gr.addColorStop(1,rgbCss(...col,0.8*glow));
-        c.fillStyle=gr; c.fillRect(x,y-26+dy,kw,26);
+    rows.forEach((row,r)=>{
+      const rowW=row.length*(kw+3)-3;
+      let x=(this.W-rowW)/2 + (r===1?kw*0.18:r===2?kw*0.5:0);
+      const y=y0+r*(kh+4);
+      for(const ch of row){
+        const down=this.downChars.has(ch);
+        const wrong=this.wrongFlash[ch] && now-this.wrongFlash[ch]<120;
+        const dy=down?3:0;
+        c.fillStyle = wrong? 'rgba(251,113,133,0.75)' : down? '#2A2F42' : '#171B28';
+        c.fillRect(x,y+dy,kw,kh-dy);
+        c.strokeStyle='rgba(255,255,255,0.08)'; c.strokeRect(x+0.5,y+dy+0.5,kw-1,kh-dy-1);
+        if(ch===next){
+          const pu=0.5+0.5*Math.sin(now/110);
+          c.fillStyle=rgbCss(...nextColor,0.25+0.35*pu);
+          c.fillRect(x,y+dy,kw,kh-dy);
+          c.strokeStyle=rgbCss(...nextColor,0.9); c.strokeRect(x+0.5,y+dy+0.5,kw-1,kh-dy-1);
+        } else if(ch===after){
+          c.fillStyle=rgbCss(...nextColor,0.14);
+          c.fillRect(x,y+dy,kw,kh-dy);
+        }
+        c.fillStyle = ch===next? '#FFFFFF' : 'rgba(200,205,220,0.75)';
+        c.font='600 13px -apple-system,system-ui,sans-serif'; c.textAlign='center';
+        c.fillText(ch, x+kw/2, y+dy+kh/2+4);
+        if(r===1 && (ch===row[3]||ch===row[6])){   // home-row nubs
+          c.fillStyle='rgba(255,255,255,0.35)';
+          c.fillRect(x+kw/2-3,y+dy+kh-5,6,2);
+        }
+        x+=kw+3;
       }
-      c.strokeStyle='rgba(10,11,15,.6)'; c.strokeRect(x+0.5,y+dy+0.5,kw-1,h-dy-1);
-    }
-    // black keys
-    for(let m=kb.lo;m<=kb.hi;m++){
-      if(kb.isW(m)) continue;
-      const wprev=m-1;   // sharps always sit above a white key
-      if(kb.wx[wprev]==null) continue;
-      const x=kb.wx[wprev]+kw*0.64, bw=kw*0.6, bh=h*0.58;
-      const down=this.keyDown[m], glow=this.keyGlow[m], dy=down*4;
-      c.globalAlpha=1;
-      c.fillStyle=down>0.3?'#0E1018':'#1C2030';
-      c.fillRect(x,y+dy,bw,bh);
-      if(pulse.has(m)){ c.fillStyle=`rgba(251,191,36,${0.2+0.15*Math.sin(performance.now()/90)})`; c.fillRect(x,y+dy,bw,bh); }
-      if(glow>0){ c.fillStyle=rgbCss(255,255,255,0.5*glow); c.fillRect(x,y+dy,bw,3); }
-      c.strokeStyle='rgba(0,0,0,.8)'; c.strokeRect(x+0.5,y+dy+0.5,bw-1,bh-1);
-    }
-    // lane letters on their representative keys
-    c.globalAlpha=1; c.textAlign='center'; c.font='700 13px -apple-system,system-ui,sans-serif';
-    const binds=Game.binds||[];
-    this.laneRep.forEach((p,l)=>{
-      if(p==null||kb.wx[p]==null) return;
-      c.fillStyle='rgba(20,22,30,.85)';
-      c.fillText(codeLabel(binds[l]||''), kb.wx[p]+kw/2, y+h-10);
     });
-    c.restore();
+    // slim spacebar, cosmetic
+    const sw=kw*5, sx=(this.W-sw)/2, sy=y0+3*(kh+4);
+    c.fillStyle='#12151f'; c.fillRect(sx,sy,sw,8);
+    c.strokeStyle='rgba(255,255,255,0.06)'; c.strokeRect(sx+0.5,sy+0.5,sw-1,7);
   },
 };
 addEventListener('resize',()=>{ if(!$('#game').hidden && R.chart) R.resize(); });
 /* ============================================================
-   Game: transport, scheduler, judge. All musical timing hangs
-   off AudioContext.currentTime. Speed is baked into note times
-   once at start (rt/rd are real seconds); pitch never changes
-   because everything is synthesised.
+   Game: transport, scheduler, and the typing judge. All musical
+   timing still hangs off AudioContext.currentTime. Only the
+   FIRST keystroke of a word is judged against the clock; every
+   later letter is untimed and fires on press (rubato over a
+   gridded backing). LETTER IS NOT PITCH: notes fire n.p.
    ============================================================ */
 
 const Game = {
   state:'idle', chart:null, diffKey:'medium', speed:1, tutorial:false,
-  notes:[], backing:[], perLane:[], lanePtr:[], binds:[], keyToLane:{},
+  runs:[], backing:[], runPtr:0, activeRun:null, caret:0, hold:null,
   startCtx:0, score:0, combo:0, maxCombo:0, mult:1,
-  counts:null, offsets:[], baseSum:0, judgedCount:0,
-  backIdx:0, schedTimer:0, schedVoices:[], holds:[], laneDown:[], missGrace:[],
-  captions:null, resumeTarget:null, raf:0, pausedJt:0, endTimer:0, win:null,
-  heldCodes:new Set(),
+  counts:null, offsets:[], baseSum:0, judgedRuns:0,
+  correctKeys:0, totalKeys:0, errors:0, keyErrors:null,
+  cleanStreak:0, bestStreak:0, firstKeyOffsets:[],
+  backIdx:0, schedTimer:0, schedVoices:[], captions:null,
+  resumeTarget:null, raf:0, pausedJt:0, endTimer:0, win:null,
+  heldCodes:new Set(), waitMode:false, strictMode:false,
+  missGraceUntil:-1/0, unmatchedLog:[],
 
   calibA(){ return (Save.data.calib.audio||0)/1000; },
   calibV(){ return (Save.data.calib.video||0)/1000; },
   songReal(){ return AE.now()-this.startCtx; },
   judgeTime(){ return this.songReal()-this.calibA(); },
   dispTime(){ return this.songReal()-this.calibA()-this.calibV(); },
-  accuracy(){ return this.judgedCount? this.baseSum/(this.judgedCount*100)*100 : 100; },
+  accuracy(){ return this.judgedRuns? this.baseSum/(this.judgedRuns*100)*100 : 100; },
+  typingAcc(){ return this.totalKeys? this.correctKeys/this.totalKeys*100 : 100; },
+  wpm(){ const jt=this.judgeTime(); return jt>5? (this.correctKeys/5)/(jt/60) : 0; },
   countdown(){
     if(this.state!=='playing') return null;
     const jt=this.judgeTime();
@@ -1489,22 +1959,30 @@ const Game = {
     return null;
   },
 
-  start(song, diffKey, {speed=100, tutorial=false}={}){
+  start(song, diffKey, {speed=100, tutorial=false, lyrics=null, wait=false, strict=false}={}){
     AE.ensure();
+    const opts = lyrics? {lyricWords:lyrics} : {};
     const chart = tutorial
-      ? processChart(song, null, {label:'Tutorial', lanes:4, cap:99, chord:2, overhit:false})
-      : processChart(song, diffKey);
-    if(!chart.notes.length){ Toast.show('Nothing playable in that chart.'); return; }
+      ? processChart(song, null, {label:'Tutorial', maxWordLength:5, targetWPM:99, approachTime:3.4,
+          burstCap:9, meanCap:9, chordMax:1, overhit:false, homeRow:true}, opts)
+      : processChart(song, diffKey, null, opts);
+    if(!chart.runs.length){ Toast.show('Nothing playable in that chart.'); return; }
     this.chart=chart; this.song=song; this.diffKey=diffKey; this.tutorial=tutorial;
     this.speed=clamp(speed,50,150)/100;
-    for(const n of chart.notes){ n.rt=n.t/this.speed; n.rd=n.d/this.speed; n.judged=null; n.holdActive=false; }
+    this.waitMode=wait; this.strictMode=strict && chart.diff.mixedCase;
+    for(const r of chart.runs){
+      r.rt=r.t/this.speed; r.done=false; r.locked=false; r.errors=0;
+      for(const n of r.notes){ n.rt=n.t/this.speed; n.rd=n.d/this.speed; }
+    }
+    // deadline: the next run's anchor minus 100ms, in REAL time, so practice
+    // speed automatically buys typing time
+    for(let i=0;i<chart.runs.length;i++){
+      const r=chart.runs[i], last=r.notes[r.notes.length-1];
+      const nextRt = i+1<chart.runs.length ? chart.runs[i+1].rt : last.rt+last.rd+1.5;
+      r.deadline=Math.max(nextRt-0.1, r.rt+0.12*r.len);
+    }
     for(const n of chart.backing){ n.rt=n.t/this.speed; n.rd=n.d/this.speed; }
-    this.notes=chart.notes; this.backing=chart.backing;
-    this.perLane=Array.from({length:chart.laneCount},()=>[]);
-    for(const n of this.notes) this.perLane[n.lane].push(n);
-    this.lanePtr=new Array(chart.laneCount).fill(0);
-    this.binds=Save.data.binds[chart.laneCount]||DEFAULT_BINDS[chart.laneCount];
-    this.keyToLane={}; this.binds.forEach((c,l)=>this.keyToLane[c]=l);
+    this.runs=chart.runs; this.backing=chart.backing;
     this.win=windows();
     this.captions = tutorial? TUTORIAL_CAPTIONS.map(c=>({rt:beatMapper(song)(c.b)/this.speed, t:c.t})) : null;
     this._resetRun();
@@ -1515,21 +1993,21 @@ const Game = {
 
   _resetRun(){
     this.score=0; this.combo=0; this.maxCombo=0; this.mult=1;
-    this.counts={perfect:0,great:0,good:0,miss:0,overhit:0};
-    this.offsets=[]; this.baseSum=0; this.judgedCount=0;
-    this.backIdx=0; this.schedVoices=[];
-    this.holds=new Array(this.chart.laneCount).fill(null);
-    this.laneDown=new Array(this.chart.laneCount).fill(false);
-    this.missGrace=new Array(this.chart.laneCount).fill(-1/0);
+    this.counts={perfect:0,great:0,good:0,late:0,overhit:0};
+    this.offsets=[]; this.baseSum=0; this.judgedRuns=0;
+    this.correctKeys=0; this.totalKeys=0; this.errors=0; this.keyErrors={};
+    this.cleanStreak=0; this.bestStreak=0; this.firstKeyOffsets=[];
+    this.backIdx=0; this.schedVoices=[]; this.runPtr=0;
+    this.activeRun=null; this.caret=0; this.hold=null;
     this.resumeTarget=null; this.heldCodes.clear();
+    this.missGraceUntil=-1/0; this.unmatchedLog=[];
     AE.setCombo(0);
     clearTimeout(this.endTimer); this.endTimer=0;
   },
 
   _launch(fromJt){
-    // count-in clicks ride the audio clock, like everything else
     const now=AE.now();
-    this.startCtx = now - fromJt;   // songReal starts at fromJt
+    this.startCtx = now - fromJt;
     for(let i=0;i<3;i++){ const t=this.startCtx+fromJt+i; if(t>now-0.01 && fromJt+i<0) AE.click(Math.max(t,now+0.01), i===2); }
     this.state='playing';
     clearInterval(this.schedTimer);
@@ -1539,7 +2017,7 @@ const Game = {
     this.raf=requestAnimationFrame(loop);
   },
 
-  _schedule(){  // 25ms cadence, 150ms lookahead, precise start() times
+  _schedule(){
     if(this.state!=='playing') return;
     const horizon=this.songReal()+0.15;
     while(this.backIdx<this.backing.length && this.backing[this.backIdx].rt<=horizon){
@@ -1552,30 +2030,22 @@ const Game = {
   },
 
   _update(){
-    const jt=this.judgeTime(), win=this.win;
-    // auto-miss anything the playhead has left behind
-    for(let l=0;l<this.perLane.length;l++){
-      const arr=this.perLane[l];
-      while(this.lanePtr[l]<arr.length){
-        const n=arr[this.lanePtr[l]];
-        if(n.judged){ this.lanePtr[l]++; continue; }
-        if(jt > n.rt+win.good){ this._miss(n); this.lanePtr[l]++; continue; }
-        break;
-      }
+    // Wait Mode: pin the playhead at each run's anchor until the word is done
+    const wr=this.runs[this.runPtr];
+    if(this.state==='playing' && this.waitMode && wr && !wr.done && this.judgeTime()>=wr.rt){
+      this.startCtx = AE.now() - (wr.rt + this.calibA());
     }
-    // holds accrue score and combo while held
-    for(let l=0;l<this.holds.length;l++){
-      const h=this.holds[l]; if(!h) continue;
-      const tail=h.note.rt+h.note.rd;
-      const held=Math.min(jt,tail)-h.startJt;
-      const target=Math.floor(held/0.1);
-      if(target>h.given){ this.score+=(target-h.given)*10; h.given=target; }
-      const cticks=Math.floor(held/0.5);
-      if(cticks>h.cticks){ h.cticks=cticks; this._addCombo(); }
-      if(jt>=tail){ this._endHold(l,true); }   // still held at the tail: clean
+    const jt=this.judgeTime();
+    // deadlines: unfired notes become a grace cluster, combo survives
+    while(this.runPtr<this.runs.length){
+      const run=this.runs[this.runPtr];
+      if(run.done){ this.runPtr++; continue; }
+      if(!this.waitMode && jt>run.deadline){ this._graceRun(run,jt); this.runPtr++; continue; }
+      break;
     }
-    // song end: let the reverb ring out before results
-    if(this.state==='playing' && this.judgedCount>=this.notes.length && jt>this.chart.duration/this.speed){
+    // a sustain held well past its tail releases itself cleanly
+    if(this.hold && jt>this.hold.tailRt+0.12) this._releaseHold(false,true);
+    if(this.state==='playing' && this.runPtr>=this.runs.length && jt>this.chart.duration/this.speed){
       this.state='ended';
       this.endTimer=setTimeout(()=>Results.show(), 2500);
     }
@@ -1584,96 +2054,177 @@ const Game = {
   /* ---------------- input ---------------- */
   handleKey(e, down){
     if(this.state==='idle') return false;
-    const code=e.code;
-    if(down && code==='Escape'){ if(this.state==='playing') this.pause(); else if(this.state==='paused') this.resume(); return true; }
+    const k=e.key;
+    if(down && k==='Escape'){ if(this.state==='playing') this.pause(); else if(this.state==='paused') this.resume(); return true; }
     if(this.state==='paused') return false;
-    if(code==='ShiftLeft'||code==='ShiftRight'){ down? AE.pedalDown():AE.pedalUp(); return true; }
-    if(down && code==='KeyR' && !(code in this.keyToLane)){ this.restart(); return true; }
-    const lane=this.keyToLane[code];
-    if(lane==null) return code==='Space';   // still swallow Space
+    if(k==='Shift'){ down? AE.pedalDown():AE.pedalUp(); return true; }
+    if(k==='Backspace'||k==='Tab') return true;    // consumed, no correction in a rhythm game
+    if(e.isComposing) return true;                  // IME active
+    if(k.length!==1) return false;
     if(down){
-      if(this.heldCodes.has(code)) return true;   // OS key repeat
-      this.heldCodes.add(code);
-      // event.timeStamp, not handler time: map onto the audio clock
-      const lag=clamp((performance.now()-e.timeStamp)/1000,0,0.08);
-      this._press(lane, AE.now()-lag);
-      this.laneDown[lane]=true; R.laneKeyDown(lane);
+      if(this.heldCodes.has(e.code)) return true;   // OS key repeat
+      this.heldCodes.add(e.code);
+      if(/[a-zA-Z]/.test(k)){
+        R.charDown(k.toLowerCase());
+        const lag=clamp((performance.now()-e.timeStamp)/1000,0,0.08);
+        const ch=this.chart.diff.mixedCase? k : k.toLowerCase();
+        this._press(ch, AE.now()-lag);
+      }
     } else {
-      this.heldCodes.delete(code);
-      this.laneDown[lane]=false; R.laneKeyUp(lane);
-      this._release(lane, AE.now());
+      this.heldCodes.delete(e.code);
+      if(/[a-zA-Z]/.test(k)){ R.charUp(k.toLowerCase()); this._keyup(k); }
     }
     return true;
   },
 
-  _press(lane, pressCtx){
+  _press(ch, pressCtx){
     if(this.state!=='playing') return;
     const win=this.win, jt=pressCtx-this.startCtx-this.calibA();
-    const arr=this.perLane[lane];
-    let best=null, bestOff=0;
-    for(let i=this.lanePtr[lane];i<arr.length;i++){
-      const n=arr[i]; if(n.judged) continue;
-      if(n.rt > jt+win.good+0.06) break;
-      const off=jt-n.rt;
-      if(best===null || Math.abs(off)<Math.abs(bestOff)){ best=n; bestOff=off; }
+    this.totalKeys++;
+    if(this.activeRun){
+      const run=this.activeRun, expected=run.word[this.caret];
+      const ok = this.chart.diff.mixedCase ? ch===expected : ch===expected.toLowerCase();
+      if(ok) this._advance(run,false); else this._wrong(run,ch);
+      return;
     }
-    if(best && Math.abs(bestOff)<=win.good){ this._hit(best,bestOff); return; }
-    if(best && bestOff<0){ this._hit(best,-win.good); return; }   // 60ms early buffer: retroactive, never an overhit
-    // empty press: free during the runway, after the last note, right after a miss, or on Easy
-    const lastRt=this.notes[this.notes.length-1].rt;
-    if(jt<0 || jt>lastRt+win.good || jt<this.missGrace[lane] || !this.chart.diff.overhit) return;
-    this.counts.overhit++; this.score=Math.max(0,this.score-20);
-    this._breakCombo(); R.onOverhit(lane);
+    // lock-on: match against the first letters of the next few runs
+    let cand=null;
+    for(let i=this.runPtr;i<Math.min(this.runPtr+4,this.runs.length);i++){
+      const r=this.runs[i]; if(r.done) continue;
+      const first=this.chart.diff.mixedCase? r.word[0] : r.word[0].toLowerCase();
+      if(first!==ch) continue;
+      if(r.rt > jt+win.good+0.06) break;   // 60ms early buffer, then it's just early
+      if(jt-r.rt > win.good) continue;     // window gone; the deadline will grace it
+      cand=r; break;                        // runs are time-sorted: first match is nearest the line
+    }
+    if(cand){
+      let off=jt-cand.rt; if(off<-win.good) off=-win.good;   // buffered press, forgiven
+      this._lock(cand,off);
+    } else {
+      this._overhit(jt,ch);
+    }
   },
 
-  _hit(n,off){
+  _lock(run, off){
+    this.activeRun=run; this.caret=0; run.errors=0; run.locked=true;
     const win=this.win, a=Math.abs(off);
     const j = a<=win.perfect?'perfect': a<=win.great?'great':'good';
-    const base = j==='perfect'?100: j==='great'?60:25;
-    n.judged='hit'; this.judgedCount++;
-    this._addCombo();
-    this.score+=base*this.mult; this.baseSum+=base; this.counts[j]++;
-    this.offsets.push(off); R.addTick(off);
-    // accuracy shapes the sound: perfect sings, good sits back
-    const velF = j==='perfect'?1: j==='great'?0.85:0.65;
-    const vel = velF*clamp(n.v+0.18,0.4,1);
-    const voice=AE.melodyHit(n.p, vel, n.rd, n.hold);
-    R.onHit(n,j);
-    if(n.hold){
-      n.holdActive=true;
-      this.holds[n.lane]={note:n, voice, startJt:Math.max(this.judgeTime(),n.rt), given:0, cticks:0};
-    }
+    run.judge=j;
+    run.velF = j==='perfect'?1: j==='great'?0.85:0.65;
+    run.base = j==='perfect'?100: j==='great'?60:25;
+    this.counts[j]++; this.judgedRuns++; this.baseSum+=run.base;
+    this.offsets.push(off); this.firstKeyOffsets.push(off); R.addTick(off);
+    R.onFirstKey(run,j);
+    this._huntCheck();
+    this._advance(run,true);
   },
 
-  _release(lane, ctxT){
-    const h=this.holds[lane]; if(!h) return;
-    const jt=ctxT-this.startCtx-this.calibA();
-    const tail=h.note.rt+h.note.rd;
-    this._endHold(lane, jt>=tail-0.12);   // within 120ms of the tail still reads as clean
-  },
-  _endHold(lane, clean){
-    const h=this.holds[lane]; if(!h) return;
-    this.holds[lane]=null; h.note.holdActive=false;
-    if(h.voice) h.voice.release(AE.now());   // the damper envelope is the piano-like payoff
-    if(clean){ this.score+=200; R.popup(lane,'+200','#FFFFFF'); }
-  },
-  _addCombo(){
+  _advance(run, isFirst){
+    const i=this.caret, n=run.notes[i];
+    if(isFirst && this.hold) this._releaseHold(false,false);   // next word takes over the dampers
+    this._fire(run,n);
+    this.correctKeys++;
     this.combo++; this.maxCombo=Math.max(this.maxCombo,this.combo);
     this.mult = this.combo>=30?4: this.combo>=20?3: this.combo>=10?2:1;
     AE.setCombo(this.combo);
+    this.score += (isFirst? run.base : 25)*this.mult;
+    R.letterLaunch(run,i);
+    this.caret++;
+    if(this.caret>=run.len) this._completeRun(run);
+  },
+
+  // Rhythm Assist: quantize the AUDIO only; visuals fire on the press
+  _fire(run, n){
+    const now=AE.now();
+    let when=now+0.002;
+    const mode=Save.data.settings.assist;
+    if(mode!=='off'){
+      const grid = mode==='snap'? this.chart.spb/4 : this.chart.spb/2;
+      const chartT=(now-this.startCtx-this.calibA())*this.speed;
+      const q=Math.round(chartT/grid)*grid;
+      const dev=Math.abs(chartT-q)/this.speed;
+      if(mode==='snap' || dev<=0.05)
+        when=this.startCtx+this.calibA()+q/this.speed;
+    }
+    if(when<now+0.002) when=now+0.002;    // NEVER schedule backward in time
+    const vel=(run.velF||0.8)*clamp(n.v+0.18,0.4,1);
+    const voice=AE.melodyHit(n.p, vel, n.rd, n.hold, when);
+    if(n.hold) this.hold={note:n, voice, key:run.word[run.len-1], tailRt:n.rt+n.rd};
+  },
+
+  _wrong(run, ch){
+    // never breaks the word, the combo, or the song (Expert Strict aside)
+    this.errors++; run.errors++;
+    this.keyErrors[ch.toLowerCase()]=(this.keyErrors[ch.toLowerCase()]||0)+1;
+    const n=run.notes[Math.min(this.caret,run.len-1)];
+    AE.piano(n.p, 0.25, AE.now(), AE.mutedLP, {gainScale:0.9, dur:0.3});
+    R.onWrong(run, ch.toLowerCase());
+    this.cleanStreak=0;
+    if(this.strictMode && run.errors>=3) this._breakCombo();
+  },
+
+  _overhit(jt, ch){
+    this.unmatchedLog.push(jt);
+    this._layoutCheck(jt);
+    const lastRun=this.runs[this.runs.length-1];
+    if(jt<0 || jt>lastRun.deadline || jt<this.missGraceUntil || !this.chart.diff.overhit) return;
+    this.counts.overhit++; this.score=Math.max(0,this.score-20);
+    this._breakCombo(); R.onOverhit();
+  },
+
+  _completeRun(run){
+    run.done=true;
+    if(run.errors===0){
+      this.cleanStreak++; this.bestStreak=Math.max(this.bestStreak,this.cleanStreak);
+      this.score+=25*run.len; R.onClean(run);
+    } else this.cleanStreak=0;
+    this.activeRun=null; this.caret=0;
+    while(this.runPtr<this.runs.length && this.runs[this.runPtr].done) this.runPtr++;
+  },
+
+  _graceRun(run, jt){
+    // deadline passed: fire what's left as a soft ornament, keep the combo
+    run.done=true;
+    const from = run===this.activeRun? this.caret : 0;
+    const rest=run.notes.slice(from);
+    const now=AE.now(), gap=Math.max(0.004,Math.min(0.03,0.09/Math.max(rest.length,1)));
+    rest.forEach((n,k)=>AE.melodyHit(n.p, 0.5*clamp(n.v+0.18,0.4,1), n.rd, false, now+0.002+k*gap));
+    if(!run.locked){ this.counts.late++; this.judgedRuns++; this.baseSum+=10; }
+    R.onGrace(run);
+    this.missGraceUntil=jt+0.2;
+    if(this.activeRun===run){ this.activeRun=null; this.caret=0; }
+  },
+
+  _keyup(k){
+    if(this.hold && k.toLowerCase()===this.hold.key.toLowerCase()) this._releaseHold(true,false);
+  },
+  _releaseHold(byKey, atTail){
+    const h=this.hold; if(!h) return; this.hold=null;
+    if(h.voice) h.voice.release(AE.now());
+    const jt=this.judgeTime();
+    if(atTail || (byKey && Math.abs(jt-h.tailRt)<=0.12)){ this.score+=100; R.onClean(null,'+100'); }
   },
   _breakCombo(){
     if(this.combo===0) return;
     this.combo=0; this.mult=1;
     AE.setCombo(0); AE.comboBreakFX(); R.comboBreakVis();
   },
-  _miss(n){
-    n.judged='miss'; this.judgedCount++; this.counts.miss++;
-    this.missGrace[n.lane]=this.judgeTime()+0.15;   // don't compound panic-mashing
-    this._breakCombo();
-    AE.missNote(n.p, Math.min(n.rd,1));
-    R.onMiss(n);
-    if(n.holdActive){ this.holds[n.lane]=null; n.holdActive=false; }
+
+  /* hunt-and-peck signature: accurate but consistently late first keys */
+  _huntCheck(){
+    if(Save.data.flags.relaxedOffered || this.firstKeyOffsets.length!==10) return;
+    const o=this.firstKeyOffsets, m=o.reduce((a,b)=>a+b,0)/o.length;
+    const sd=Math.sqrt(o.reduce((a,b)=>a+(b-m)*(b-m),0)/o.length);
+    if(this.typingAcc()>90 && m>0.15 && sd<0.08){
+      Save.data.flags.relaxedOffered=true; Save.persist();
+      Toast.show('Need more reading time? Relaxed mode is in Settings.');
+    }
+  },
+  _layoutCheck(jt){
+    this.unmatchedLog=this.unmatchedLog.filter(t=>jt-t<10);
+    if(this.totalKeys>=15 && this.unmatchedLog.length/Math.min(this.totalKeys,40)>0.2){
+      Toast.show('Lots of unmatched keys. Wrong keyboard layout? See Settings.',{once:true});
+    }
   },
 
   /* ---------------- transport ---------------- */
@@ -1682,7 +2233,7 @@ const Game = {
     this.state='paused'; this.pausedJt=this.judgeTime();
     clearInterval(this.schedTimer);
     cancelAnimationFrame(this.raf);
-    for(let l=0;l<this.holds.length;l++) if(this.holds[l]) this._endHold(l,false);
+    if(this.hold) this._releaseHold(false,false);
     for(const v of this.schedVoices) if(!v.done) v.stopNow();
     this.schedVoices=[];
     AE.panic();
@@ -1693,7 +2244,6 @@ const Game = {
     if(this.state!=='paused') return;
     $('#pauseMenu').hidden=true;
     AE.ensure();
-    // resuming cold is disorienting: rewind 2s and count back in
     const target=Math.max(this.pausedJt-2,-3);
     this.backIdx=0;
     while(this.backIdx<this.backing.length && this.backing[this.backIdx].rt<Math.max(target,0)) this.backIdx++;
@@ -1707,8 +2257,7 @@ const Game = {
     for(const v of this.schedVoices) if(!v.done) v.stopNow();
     clearInterval(this.schedTimer); clearTimeout(this.endTimer);
     $('#pauseMenu').hidden=true;
-    for(const n of this.notes){ n.judged=null; n.holdActive=false; }
-    this.lanePtr.fill(0);
+    for(const r of this.runs){ r.done=false; r.locked=false; r.errors=0; r.judge=null; }
     this._resetRun();
     R.init(this.chart);
     this._launch(-3);
@@ -1724,29 +2273,9 @@ const Game = {
   },
 };
 
-/* browsers throttle background tabs and the chart WILL desync: pause */
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden && Game.state==='playing') Game.pause();
 });
-
-/* minimal touch: lane zones on the highway (best played on a keyboard) */
-if(IS_TOUCH){
-  const el=$('#game'); const touchLane=new Map();
-  el.addEventListener('touchstart',e=>{
-    if(Game.state!=='playing') return; e.preventDefault();
-    for(const t of e.changedTouches){
-      const lane=clamp(Math.floor((t.clientX-R.left)/R.laneW),0,R.laneCount-1);
-      touchLane.set(t.identifier,lane);
-      Game._press(lane,AE.now()); Game.laneDown[lane]=true; R.laneKeyDown(lane);
-    }
-  },{passive:false});
-  el.addEventListener('touchend',e=>{
-    for(const t of e.changedTouches){
-      const lane=touchLane.get(t.identifier); touchLane.delete(t.identifier);
-      if(lane!=null){ Game.laneDown[lane]=false; R.laneKeyUp(lane); Game._release(lane,AE.now()); }
-    }
-  });
-}
 
 /* ---------------- results ---------------- */
 const Results = {
@@ -1755,22 +2284,31 @@ const Results = {
     $('#game').hidden=true; $('#vignette').style.opacity=0;
     if(Game.tutorial){
       Save.data.flags.tutorialDone=true; Save.persist();
-      Toast.show('Nice. Pick a song.'); showScreen('scr-select'); Game.state='idle'; return;
+      Game.state='idle';
+      const prof=Save.data.profile||{};
+      Toast.show('Now the real thing.');
+      Game.start(SONGS[1], prof.diff||'easy', {speed:100});
+      return;
     }
-    const total=Game.notes.length;
+    const total=Game.runs.length;
     const acc= total? Game.baseSum/(total*100)*100 : 0;
     const grade= acc>=97?'S': acc>=92?'A': acc>=85?'B': acc>=75?'C': acc>=60?'D':'F';
+    const mins=(Game.chart.duration/Game.speed)/60;
+    const wpm= mins>0? Math.round((Game.correctKeys/5)/mins) : 0;
     $('#resGrade').textContent=grade;
     $('#resGrade').style.color = grade==='S'||grade==='A' ? 'var(--accent)' : grade==='F'? 'var(--coral)':'var(--text)';
     $('#resAcc').textContent=acc.toFixed(1)+'%';
     $('#resScore').textContent=Game.score.toLocaleString();
     $('#resCombo').textContent=Game.maxCombo;
+    $('#resWpm').textContent=wpm;
+    $('#resTypeAcc').textContent=Game.typingAcc().toFixed(0)+'%';
+    $('#resStreak').textContent=Game.bestStreak;
     const ct=Game.counts;
-    $('#resCounts').textContent=`${ct.perfect} perfect, ${ct.great} great, ${ct.good} good, ${ct.miss} missed`+(ct.overhit?`, ${ct.overhit} stray`:``);
-    // timing histogram with early/late spread
+    $('#resCounts').textContent=`${ct.perfect} perfect, ${ct.great} great, ${ct.good} good, ${ct.late} late`+(ct.overhit?`, ${ct.overhit} stray`:``);
+    // first-keystroke timing histogram
     const cv=$('#resHisto'), c=cv.getContext('2d'); c.clearRect(0,0,cv.width,cv.height);
     const bins=new Array(23).fill(0);
-    for(const o of Game.offsets) bins[clamp(Math.round(o*1000/10)+11,0,22)]++;
+    for(const o of Game.offsets) bins[clamp(Math.round(o*1000/14)+11,0,22)]++;
     const mx=Math.max(...bins,1), bw=cv.width/23;
     for(let i=0;i<23;i++){ const h=bins[i]/mx*(cv.height-26);
       c.fillStyle= i===11 ? '#FBBF24' : i<11? '#38BDF8':'#FB7185';
@@ -1778,20 +2316,32 @@ const Results = {
     c.fillStyle='#5A6072'; c.font='10px system-ui'; c.textAlign='center';
     c.fillText('early',30,cv.height-4); c.fillText('0',cv.width/2,cv.height-4); c.fillText('late',cv.width-30,cv.height-4);
     const mean=Game.offsets.length? Game.offsets.reduce((a,b)=>a+b,0)/Game.offsets.length*1000 : 0;
-    $('#resMean').textContent=Game.offsets.length? `Mean offset ${mean>0?'+':''}${mean.toFixed(0)}ms (${mean>5?'late':mean<-5?'early':'centred'})`:'No hits to measure';
+    $('#resMean').textContent=Game.offsets.length? `Mean first-key offset ${mean>0?'+':''}${mean.toFixed(0)}ms`:'No words caught';
     const applyBtn=$('#btnApplyCalib');
     applyBtn.hidden=!(Math.abs(mean)>20 && Game.offsets.length>=8);
     applyBtn.onclick=()=>{ Save.data.calib.audio=(Save.data.calib.audio||0)+mean; Save.persist();
       Toast.show(`Calibration nudged by ${mean.toFixed(0)}ms`); applyBtn.hidden=true; };
-    // persist the score
+    // per-key error heatmap on a mini QWERTY
+    const hm=$('#resHeat'), hc=hm.getContext('2d'); hc.clearRect(0,0,hm.width,hm.height);
+    const maxErr=Math.max(1,...Object.values(Game.keyErrors));
+    const rows=LAYOUTS[Save.data.settings.layout]||LAYOUTS.qwerty;
+    const kw=hm.width/11;
+    rows.forEach((row,r)=>{ [...row].forEach((ch,i)=>{
+      const x=i*kw+r*kw*0.4+2, y=r*(hm.height/3)+2, e=(Game.keyErrors[ch]||0)/maxErr;
+      hc.fillStyle=e>0? `rgba(251,113,133,${0.15+0.8*e})` : 'rgba(255,255,255,0.06)';
+      hc.fillRect(x,y,kw-4,hm.height/3-4);
+      hc.fillStyle='rgba(232,234,242,.7)'; hc.font='9px system-ui'; hc.textAlign='center';
+      hc.fillText(ch,x+(kw-4)/2,y+(hm.height/3)/2+3);
+    });});
+    // persist
     const key=Game.song.id+'|'+Game.diffKey;
     const rec=Save.data.scores[key]||{best:null,hist:[]};
-    if(!rec.best || Game.score>rec.best.score) rec.best={acc:+acc.toFixed(1),grade,score:Game.score,combo:Game.maxCombo};
+    if(!rec.best || Game.score>rec.best.score) rec.best={acc:+acc.toFixed(1),grade,score:Game.score,combo:Game.maxCombo,wpm};
     rec.hist.push(+acc.toFixed(1)); rec.hist=rec.hist.slice(-12);
     Save.data.scores[key]=rec; Save.persist();
     Game.state='idle';
     showScreen('scr-results');
-    $('#btnAgain').focus();   // the most common next action is another run
+    $('#btnAgain').focus();
   },
 };
 /* ============================================================
@@ -2006,14 +2556,14 @@ const Importer = {
   },
 };
 /* ============================================================
-   UI: preview player, calibration, freeplay, song select,
-   settings, the global key router, and boot.
+   UI: preview player, layout detection, typing test, calibration,
+   freeplay, song select, settings, the global key router, boot.
    ============================================================ */
 
 const Preview = {
   voices:[],
   playNotes(notes,bpm,limit=24){
-    if(!AE.ctx) return;   // previews only once audio is unlocked
+    if(!AE.ctx) return;
     this.stop();
     const spb=60/(bpm||100), t0=AE.now()+0.06;
     for(const n of notes.slice(0,limit))
@@ -2024,7 +2574,83 @@ const Preview = {
 };
 { const _show=showScreen; showScreen=id=>{ Preview.stop(); _show(id); }; }
 
-/* ---------------- calibration ---------------- */
+/* ---------------- keyboard layout (paint only; matching is e.key) ---------------- */
+const LayoutMap = {
+  detected:null,
+  rows(){
+    const s=Save.data.settings.layout;
+    if(s && s!=='auto' && LAYOUTS[s]) return LAYOUTS[s];
+    return this.detected||LAYOUTS.qwerty;
+  },
+  async detect(){
+    try{
+      if(!(navigator.keyboard&&navigator.keyboard.getLayoutMap)) return;   // Chromium only
+      const m=await navigator.keyboard.getLayoutMap();
+      const phys=[['KeyQ','KeyW','KeyE','KeyR','KeyT','KeyY','KeyU','KeyI','KeyO','KeyP'],
+                  ['KeyA','KeyS','KeyD','KeyF','KeyG','KeyH','KeyJ','KeyK','KeyL'],
+                  ['KeyZ','KeyX','KeyC','KeyV','KeyB','KeyN','KeyM']];
+      const rows=phys.map(r=>r.map(c=>{ const k=(m.get(c)||'').toLowerCase(); return /^[a-z]$/.test(k)?k:''; }).join(''));
+      if(rows.every(r=>r.length>=5)) this.detected=rows;
+    }catch(e){ /* stay on qwerty */ }
+  },
+};
+
+/* ---------------- typing test (onboarding) ---------------- */
+const TT = {
+  passage:'the quick river turns silver under morning light and the town wakes slowly '
+         +'to the sound of bells while children race along the old stone bridge counting '
+         +'boats and the baker sets warm bread on the sill for anyone passing by',
+  pos:0, errs:0, startAt:0, active:false, timer:0,
+  open(){
+    this.pos=0; this.errs=0; this.startAt=0; this.active=true;
+    clearTimeout(this.timer);
+    this.render();
+    $('#ttStats').textContent='Start typing when ready.';
+    showScreen('scr-type');
+  },
+  render(){
+    const el=$('#ttText');
+    el.style.whiteSpace='pre-wrap'; el.style.wordBreak='break-word';
+    el.innerHTML=[...this.passage].map((ch,i)=>{
+      const cls= i<this.pos? 'style="color:var(--accent)"' : i===this.pos? 'style="background:rgba(56,189,248,.25);border-radius:2px"' : 'style="color:var(--dim)"';
+      return `<span ${cls}>${ch}</span>`;
+    }).join('');
+  },
+  key(e){
+    if(!this.active || e.key.length!==1) return false;
+    e.preventDefault();
+    if(!this.startAt){ this.startAt=performance.now();
+      this.timer=setTimeout(()=>this.finish(),30000); }
+    if(e.key===this.passage[this.pos]) this.pos++;
+    else this.errs++;
+    if(this.pos>=this.passage.length){ this.finish(); return true; }
+    this.render();
+    const mins=(performance.now()-this.startAt)/60000;
+    if(mins>0.03) $('#ttStats').textContent=`${Math.round((this.pos/5)/mins)} WPM so far`;
+    return true;
+  },
+  finish(){
+    if(!this.active) return; this.active=false; clearTimeout(this.timer);
+    const mins=Math.max((performance.now()-this.startAt)/60000, 0.05);
+    const wpm=Math.round((this.pos/5)/mins);
+    const acc=this.pos+this.errs? this.pos/(this.pos+this.errs) : 1;
+    const diff= wpm<25?'easy': wpm<40?'medium': wpm<60?'hard':'hard';
+    const approach= wpm<25?3.6: wpm<40?2.8: wpm<60?2.3:2.0;
+    Save.data.profile={wpm,acc:+(acc*100).toFixed(0),diff};
+    Save.data.settings.approachOverride=0;
+    Save.data.flags.typingTest=true; Save.persist();
+    Toast.show(`${wpm} WPM. Starting you on ${DIFFS[diff].label}.`);
+    UI.afterTypingTest();
+  },
+  skip(){
+    this.active=false; clearTimeout(this.timer);
+    Save.data.profile={wpm:30,acc:95,diff:'medium'};
+    Save.data.flags.typingTest=true; Save.persist();
+    UI.afterTypingTest();
+  },
+};
+
+/* ---------------- calibration (unchanged mechanics) ---------------- */
 const Calib = {
   running:false, stage:0, clicks:[], taps:[], srcs:[], audioMs:0, endTimer:0, pulseId:0,
   begin(){ AE.ensure(); this.stage=1; this._run(); },
@@ -2057,7 +2683,7 @@ const Calib = {
   },
   _finishStage(){
     cancelAnimationFrame(this.pulseId); this.running=false;
-    const useful=this.taps.slice(4);   // the first few taps are always reaction noise
+    const useful=this.taps.slice(4);
     if(useful.length<6){ Toast.show('Not enough taps caught. Once more.'); this._run(); return; }
     const ms=median(useful)*1000;
     if(this.stage===1){ this.audioMs=ms; this.stage=2; this._run(); return; }
@@ -2070,7 +2696,6 @@ const Calib = {
   },
   skip(){
     AE.ensure();
-    // outputLatency is unavailable in Safari; baseLatency alone then
     Save.data.calib.audio=Math.round(AE.latencyEstimate()*1000);
     Save.data.calib.video=0; Save.data.calib.done=true; Save.persist();
     this._done();
@@ -2080,7 +2705,7 @@ const Calib = {
   _done(){ this.cancel(); UI.afterCalib(); },
 };
 
-/* ---------------- freeplay ---------------- */
+/* ---------------- freeplay (unchanged) ---------------- */
 const FP = {
   map:{}, labels:{}, down:new Map(), raf:0,
   build(){
@@ -2089,7 +2714,7 @@ const FP = {
     rows.forEach((row,ri)=>row.forEach((code,i)=>{ const p=60+ri*12+i; this.map[code]=p; this.labels[p]=codeLabel(code); }));
   },
   key(e,downFlag){
-    if(e.code==='ShiftLeft'||e.code==='ShiftRight'){ downFlag?AE.pedalDown():AE.pedalUp(); return true; }
+    if(e.key==='Shift'){ downFlag?AE.pedalDown():AE.pedalUp(); return true; }
     const p=this.map[e.code]; if(p==null) return false;
     if(downFlag){
       if(this.down.has(e.code)) return true;
@@ -2132,7 +2757,7 @@ const FP = {
 
 /* ---------------- main UI ---------------- */
 const UI = {
-  backTo:'scr-splash', calibReturn:null, bindListen:null, _prevTimer:0,
+  backTo:'scr-splash', calibReturn:null, _prevTimer:0,
 
   buildGrid(){
     const grid=$('#songGrid'); grid.innerHTML='';
@@ -2144,12 +2769,17 @@ const UI = {
       let best=null, bestKey=null;
       for(const dk in DIFFS){ const r=Save.data.scores[song.id+'|'+dk];
         if(r&&r.best&&(!best||r.best.acc>best.acc)){ best=r.best; bestKey=song.id+'|'+dk; } }
+      let legacy=null;
+      for(const dk in Save.data.legacyScores||{}){
+        if(dk.startsWith(song.id+'|')){ const b=Save.data.legacyScores[dk].best;
+          if(b&&(!legacy||b.acc>legacy.acc)) legacy=b; } }
       const card=document.createElement('div');
       card.className='card'; card.tabIndex=0; card.setAttribute('role','button');
       card.innerHTML=`<span class="t">${song.title}</span>
         <span class="c">${song.composer||'imported'}</span>
-        <span class="m"><span>${song.bpm} BPM</span><span>${Math.floor(secs/60)}:${String(Math.round(secs%60)).padStart(2,'0')}</span></span>
+        <span class="m"><span>${song.bpm} BPM</span><span>${Math.floor(secs/60)}:${String(Math.round(secs%60)).padStart(2,'0')}</span>${best&&best.wpm?`<span>${best.wpm} wpm</span>`:''}</span>
         ${best?`<span class="grade">${best.grade}</span>`:''}
+        ${legacy?`<span class="m" style="opacity:.55">previous version: ${legacy.grade} ${legacy.acc}%</span>`:''}
         <canvas width="220" height="22"></canvas>
         ${song.imported?'<button class="del" tabindex="-1">delete</button>':''}`;
       const spark=card.querySelector('canvas');
@@ -2163,7 +2793,6 @@ const UI = {
       const open=()=>this.diffDialog(song);
       card.addEventListener('click',e=>{ if(e.target.classList.contains('del')) return; open(); });
       card.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); open(); } });
-      // hearing a library beats reading one: hover or focus plays a snippet
       const arm=()=>{ clearTimeout(this._prevTimer); this._prevTimer=setTimeout(()=>Preview.playSong(song),250); };
       const disarm=()=>{ clearTimeout(this._prevTimer); Preview.stop(); };
       card.addEventListener('mouseenter',arm); card.addEventListener('mouseleave',disarm);
@@ -2180,27 +2809,39 @@ const UI = {
     Preview.stop();
     let rows='';
     for(const dk in DIFFS){
-      const d=DIFFS[dk], n=processChart(song,dk).notes.length;
+      const d=DIFFS[dk], ch=processChart(song,dk);
       const r=Save.data.scores[song.id+'|'+dk];
+      // "Hard" is a meaningless word; "needs ~48 WPM" is not
       rows+=`<button class="diffbtn" data-dk="${dk}"><span>${d.label}</span>
-        <span class="meta">${d.lanes} lanes, ${n} notes${r&&r.best?`, best ${r.best.grade} ${r.best.acc}%`:''}</span></button>`;
+        <span class="meta">needs ~${ch.meanWPM} WPM, ${ch.runs.length} words${r&&r.best?`, best ${r.best.grade} ${r.best.acc}%`:''}</span></button>`;
     }
     const sp=Save.data.settings.speed||100;
     const d=showDlg(`<h2>${song.title}</h2><p class="tagline">${song.composer||''} ${song.bpm} BPM</p>
       ${rows}
-      <div class="frow"><label>Speed <span class="sub">pitch is synthesised, so it never chipmunks</span></label>
+      <div class="frow"><label>Speed <span class="sub">pitch is synthesised, it never chipmunks</span></label>
         <span><input id="dlgSpeed" type="range" min="50" max="150" step="5" value="${sp}">
         <b id="dlgSpeedVal">${sp}%</b></span></div>
+      <div class="frow"><label>Wait Mode <span class="sub">freezes at each word until you type it</span></label>
+        <input id="dlgWait" type="checkbox"></div>
+      <div class="frow"><label>Lyric mode <span class="sub">paste any text; you'll type it instead of dictionary words</span></label></div>
+      <textarea id="dlgLyrics" rows="2" placeholder="Optional: paste lyrics or a poem"></textarea>
       <button class="btn ghost" id="dlgCancel">Cancel</button>`);
     d.querySelector('#dlgSpeed').oninput=e=>d.querySelector('#dlgSpeedVal').textContent=e.target.value+'%';
     d.querySelector('#dlgCancel').onclick=closeDlg;
     d.querySelectorAll('.diffbtn').forEach(b=>b.onclick=()=>{
       const speed=+d.querySelector('#dlgSpeed').value;
+      const wait=d.querySelector('#dlgWait').checked;
+      const raw=d.querySelector('#dlgLyrics').value;
+      const lyrics=raw? raw.toLowerCase().replace(/[^a-z\s]/g,' ').split(/\s+/).filter(w=>w.length>0) : null;
       Save.data.settings.speed=speed; Save.persist();
-      closeDlg(); Game.start(song, b.dataset.dk, {speed});
+      closeDlg(); Game.start(song, b.dataset.dk, {speed, wait, lyrics});
     });
   },
 
+  afterTypingTest(){
+    if(!Save.data.calib.done) showScreen('scr-calib');
+    else this.afterCalib();
+  },
   afterCalib(){
     if(this.calibReturn){ const s=this.calibReturn; this.calibReturn=null; this.applySettings(); showScreen(s); return; }
     if(!Save.data.flags.tutorialDone) Game.start(TUTORIAL_SONG,'easy',{tutorial:true});
@@ -2212,9 +2853,12 @@ const UI = {
     $('#setMaster').value=Math.round(s.master*100);
     $('#setBacking').value=Math.round(s.backing*100);
     $('#setMiss').value=s.miss; $('#setWindows').value=s.windows;
-    $('#setScroll').value=Math.round(s.scroll*10);
+    $('#setAssist').value=s.assist; $('#setLayout').value=s.layout;
+    $('#setRelaxed').checked=!!s.relaxed;
+    $('#setApproachAuto').checked=!(s.approachOverride>0);
+    $('#setApproach').value=Math.round((s.approachOverride>0?s.approachOverride:2.6)*10);
+    $('#setApproach').disabled=!(s.approachOverride>0);
     $('#calibReadout').textContent=`${Save.data.calib.audio||0}ms audio, ${Save.data.calib.video||0}ms visual`;
-    this.buildBinds();
   },
   wireSettings(){
     const s=Save.data.settings;
@@ -2222,9 +2866,14 @@ const UI = {
     $('#setBacking').oninput=e=>{ s.backing=e.target.value/100; AE.ctx&&AE.setBacking(s.backing); Save.persist(); };
     $('#setMiss').onchange=e=>{ s.miss=e.target.value; Save.persist(); };
     $('#setWindows').onchange=e=>{ s.windows=e.target.value; Save.persist(); };
-    $('#setScroll').oninput=e=>{ s.scroll=e.target.value/10; Save.persist(); };
+    $('#setAssist').onchange=e=>{ s.assist=e.target.value; Save.persist(); };
+    $('#setLayout').onchange=e=>{ s.layout=e.target.value; Save.persist(); if(R.chart) R.kbRows=LayoutMap.rows(); };
+    $('#setRelaxed').onchange=e=>{ s.relaxed=e.target.checked; Save.persist(); };
+    $('#setApproachAuto').onchange=e=>{
+      s.approachOverride=e.target.checked? 0 : $('#setApproach').value/10;
+      $('#setApproach').disabled=e.target.checked; Save.persist(); };
+    $('#setApproach').oninput=e=>{ s.approachOverride=e.target.value/10; Save.persist(); };
     $('#btnCalibRerun').onclick=()=>{ this.calibReturn='scr-settings'; showScreen('scr-calib'); };
-    $('#btnBindsReset').onclick=()=>{ Save.data.binds=JSON.parse(JSON.stringify(DEFAULT_BINDS)); Save.persist(); this.buildBinds(); };
     $('#btnExport').onclick=()=>{
       const a=document.createElement('a');
       a.href=URL.createObjectURL(new Blob([JSON.stringify(Save.data,null,1)],{type:'application/json'}));
@@ -2234,7 +2883,7 @@ const UI = {
       const f=e.target.files[0]; if(!f) return;
       try{
         const j=JSON.parse(await f.text());
-        if(!j.settings||!j.binds) throw 0;
+        if(!j.settings) throw 0;
         localStorage.setItem(SAVE_KEY,JSON.stringify(j)); Save.load();
         this.applySettings(); this.buildGrid(); Toast.show('Save imported.');
       }catch(_){ Toast.show('That is not a Falling Note save file.'); }
@@ -2252,42 +2901,21 @@ const UI = {
       d.querySelector('#resetNo').onclick=closeDlg; inp.focus();
     };
   },
-  buildBinds(){
-    const grid=$('#bindsGrid'); grid.innerHTML='';
-    for(const count of [4,5,6]){
-      const row=document.createElement('div'); row.className='frow';
-      let btns='';
-      Save.data.binds[count].forEach((code,i)=>{ btns+=`<button class="bindbtn" data-count="${count}" data-i="${i}">${codeLabel(code)}</button>`; });
-      row.innerHTML=`<label>${count} lanes</label><span class="row">${btns}</span>`;
-      grid.appendChild(row);
-    }
-    grid.querySelectorAll('.bindbtn').forEach(b=>b.onclick=()=>{
-      if(this.bindListen) this.bindListen.btn.classList.remove('listening');
-      this.bindListen={count:+b.dataset.count, i:+b.dataset.i, btn:b};
-      b.classList.add('listening'); b.textContent='...';
-    });
-  },
-  captureBind(e){
-    const bl=this.bindListen; if(!bl) return false;
-    e.preventDefault();
-    if(e.code==='Escape'){ this.bindListen=null; this.buildBinds(); return true; }
-    const binds=Save.data.binds[bl.count];
-    if(binds.some((c,i)=>c===e.code&&i!==bl.i)){ Toast.show('Already used in that layout'); return true; }
-    binds[bl.i]=e.code; Save.persist(); this.bindListen=null; this.buildBinds();
-    return true;
-  },
 };
 
 /* ---------------- global key router ---------------- */
 addEventListener('keydown',e=>{
   const typing=['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName);
-  if(UI.bindListen){ if(UI.captureBind(e)) return; }
   if(!$('#game').hidden){ if(Game.handleKey(e,true)) e.preventDefault(); return; }
   if(!$('#shortcuts').hidden){ if(e.key==='Escape'||e.key==='?') $('#shortcuts').hidden=true; return; }
-  if(e.key==='?'&&!typing){ $('#shortcuts').hidden=false; $('#btnShortcutsClose').focus(); return; }
+  if(currentScreen!=='scr-type' && e.key==='?' && !typing){ $('#shortcuts').hidden=false; $('#btnShortcutsClose').focus(); return; }
   if(!$('#dlg').hidden){ if(e.key==='Escape') closeDlg(); return; }
   if(typing){ if(e.key==='Escape') e.target.blur(); return; }
   switch(currentScreen){
+    case 'scr-type':
+      if(e.key==='Escape'){ TT.skip(); break; }
+      TT.key(e);
+      break;
     case 'scr-calib':
       if(e.code==='Space'){ e.preventDefault(); Calib.tap(e); }
       else if(e.key==='Escape'){ Calib.cancel(); showScreen(Save.data.calib.done?'scr-select':'scr-splash'); }
@@ -2323,9 +2951,13 @@ function boot(){
   Save.load();
   Importer.init(); FP.build();
   UI.wireSettings(); UI.applySettings(); UI.buildGrid();
+  LayoutMap.detect();
 
-  $('#btnPlay').onclick=()=>{ AE.ensure();   // the unlock IS the Play button
-    if(!Save.data.calib.done) showScreen('scr-calib'); else UI.afterCalib(); };
+  $('#btnPlay').onclick=()=>{ AE.ensure();
+    if(!Save.data.flags.typingTest) TT.open();
+    else if(!Save.data.calib.done) showScreen('scr-calib');
+    else UI.afterCalib(); };
+  $('#btnTtSkip').onclick=()=>TT.skip();
   $('#btnFreeplay').onclick=()=>FP.start();
   $('#btnSelFreeplay').onclick=()=>FP.start();
   $('#btnImport').onclick=()=>{ UI.backTo='scr-splash'; showScreen('scr-import'); };
@@ -2340,7 +2972,8 @@ function boot(){
   $('#btnFpBack').onclick=()=>{ FP.stop(); showScreen('scr-splash'); };
   $('#btnCalibStart').onclick=()=>Calib.begin();
   $('#btnCalibSkip').onclick=()=>Calib.skip();
-  $('#btnAgain').onclick=()=>Game.start(Game.song, Game.diffKey, {speed:Game.speed*100});
+  $('#btnAgain').onclick=()=>Game.start(Game.song, Game.diffKey,
+    {speed:Game.speed*100, wait:Game.waitMode, strict:Game.strictMode});
   $('#btnResBack').onclick=()=>showScreen('scr-select');
   $('#btnResume').onclick=()=>Game.resume();
   $('#btnRestartP').onclick=()=>Game.restart();
