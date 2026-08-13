@@ -16,11 +16,15 @@ as JSON from Settings.
 
 ## How it plays
 
-- Each group of melody notes becomes a real English word of the same length. Typing
-  the word plays those notes, in order, at their own pitches.
-- Only the FIRST letter of each word is timed against the music. Every letter after
-  that fires the moment you press it: the backing stays on the grid, the melody
-  floats over it. That is rubato, and it is what pianists actually do.
+- Most notes fall as SINGLE LETTERS, each one timed against the beat like a proper
+  rhythm game. Only a genuinely fast flurry of notes becomes a WORD: type its first
+  letter on time, then the rest at your own pace. Letters are the tune, words are
+  the flourishes.
+- The bright band at the bottom is the actual timing window, and it pulses on every
+  beat. Hit inside it; the centre line is Perfect. Nothing waits for you: a note
+  ignored past its window is a miss and falls on by.
+- Fast words typed at the melody's own tempo earn an IN TEMPO bonus. Perfect hits
+  sound brighter, not just louder, and feed a separate Perfect streak counter.
 - Rhythm Assist (on by default) quantizes your keystrokes to the grid, so even
   erratic typing comes out musical. Turn it off in Settings for full rubato.
 - Wrong letters never break the word or the song: the note plays muted, you hear
@@ -35,7 +39,9 @@ as JSON from Settings.
 
 ## Getting songs in
 
-Three bundled public-domain charts: Ode to Joy, Korobeiniki, Fur Elise.
+Sixteen bundled public-domain charts across Starters, Classical, Ragtime,
+Shanties & Jigs, and Game Music (several are excerpts, marked as such). Songs
+carry flavour word packs: sea words for shanties, concert words for classical.
 
 - **MIDI**: drop any format 0/1 `.mid` file in the importer. The likely melody
   track is auto-ranked; audition and override before importing.

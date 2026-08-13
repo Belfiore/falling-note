@@ -76,6 +76,13 @@ h1.logo{
   display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;
   width:100%;max-width:980px;
 }
+.sechead{
+  grid-column:1/-1;margin-top:10px;color:var(--dim);font-size:13px;font-weight:600;
+  letter-spacing:.14em;text-transform:uppercase;border-bottom:1px solid var(--line);padding-bottom:6px;
+}
+.shelfhow{grid-column:1/-1;color:var(--dim);font-size:13px;line-height:1.6;background:var(--panel);
+  border:1px solid var(--line);border-radius:12px;padding:12px 16px}
+.shelfhow code{background:#1C2030;padding:1px 6px;border-radius:6px}
 .card{
   text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:14px;
   padding:14px 16px;display:flex;flex-direction:column;gap:6px;transition:border-color .15s,background .15s;
@@ -282,6 +289,8 @@ textarea#vpText{width:100%;min-height:150px;font-family:ui-monospace,Menlo,monos
     <div class="frow"><label for="setBacking">Backing volume</label><input id="setBacking" type="range" min="0" max="100" value="80"></div>
     <div class="frow"><label for="setMiss">On a miss<span class="sub">How a flubbed note sounds</span></label>
       <select id="setMiss"><option value="muted" selected>Muted thud (default)</option><option value="silence">Silence</option><option value="assist">Play it anyway</option></select></div>
+    <div class="frow"><label for="setMetro">Metronome<span class="sub">A tick on every beat; the hit zone pulses with it</span></label>
+      <select id="setMetro"><option value="auto" selected>Auto (on for Easy and Medium)</option><option value="on">Always on</option><option value="off">Off</option></select></div>
   </div>
   <div class="panel">
     <h3>Timing and feel</h3>
@@ -412,23 +421,29 @@ const DEFAULT_BINDS = {
 const codeLabel = c => c.replace(/^Key/,'').replace(/^Digit/,'').replace('Space','Spc').replace('Semicolon',';');
 
 const WINDOW_SCALE = { strict:0.75, normal:1, lenient:1.35 };
-// wider than the old lane windows on purpose: reading a word before acting is a
-// longer cognitive path than reacting to a shape. Do not tighten these.
-const BASE_WIN = { perfect:0.045, great:0.090, good:0.140 };
+// Letters are judged tighter than words: there is no word to read first.
+// Words keep the wider windows on their first keystroke only.
+const WIN_LETTER = { perfect:0.040, great:0.080, good:0.125 };
+const WIN_WORD   = { perfect:0.045, great:0.090, good:0.140 };
 function windows(){
-  if(Save.data.settings.relaxed) return { perfect:0.09, great:0.17, good:0.25 };
+  if(Save.data.settings.relaxed){
+    const r={ perfect:0.09, great:0.17, good:0.25 };
+    return { letter:r, word:r };
+  }
   const s = WINDOW_SCALE[Save.data.settings.windows]||1;
-  return { perfect:BASE_WIN.perfect*s, great:BASE_WIN.great*s, good:BASE_WIN.good*s };
+  const sc=w=>({ perfect:w.perfect*s, great:w.great*s, good:w.good*s });
+  return { letter:sc(WIN_LETTER), word:sc(WIN_WORD) };
 }
 
-// density limits are keystrokes, calibrated for typing, roughly half the old
-// lane-tapping rates. 70 WPM is 5.8 chars/sec; past that is not hard, it is
-// impossible.
+// density limits are keystrokes, calibrated for typing. wordThreshold is the
+// mean inter-onset gap under which a run is fast enough to become a WORD;
+// anything slower is the melody proper and plays one timed letter per note.
+// wordShare is the target fraction of runs that are words.
 const DIFFS = {
-  easy:   { label:'Easy',   maxWordLength:3, targetWPM:18, approachTime:3.2, burstCap:3, meanCap:1.5, chordMax:1, overhit:false, homeRow:true },
-  medium: { label:'Medium', maxWordLength:5, targetWPM:32, approachTime:2.6, burstCap:5, meanCap:2.7, chordMax:2, overhit:true },
-  hard:   { label:'Hard',   maxWordLength:7, targetWPM:50, approachTime:2.2, burstCap:7, meanCap:4.2, chordMax:3, overhit:true },
-  expert: { label:'Expert', maxWordLength:8, targetWPM:70, approachTime:1.8, burstCap:9, meanCap:5.8, chordMax:4, overhit:true, mixedCase:true },
+  easy:   { label:'Easy',   maxWordLength:3, targetWPM:18, approachTime:3.2, burstCap:3, meanCap:1.5, chordMax:1, overhit:false, homeRow:true, wordThreshold:0.130, wordShare:0.08 },
+  medium: { label:'Medium', maxWordLength:5, targetWPM:32, approachTime:2.6, burstCap:5, meanCap:2.7, chordMax:2, overhit:true, wordThreshold:0.160, wordShare:0.18 },
+  hard:   { label:'Hard',   maxWordLength:7, targetWPM:50, approachTime:2.2, burstCap:7, meanCap:4.2, chordMax:3, overhit:true, wordThreshold:0.190, wordShare:0.28 },
+  expert: { label:'Expert', maxWordLength:8, targetWPM:70, approachTime:1.8, burstCap:9, meanCap:5.8, chordMax:4, overhit:true, mixedCase:true, wordThreshold:0.220, wordShare:0.38 },
 };
 
 /* ---------------- persistence ---------------- */
@@ -438,7 +453,7 @@ const Save = {
   defaults(){ return {
     version:2,
     settings:{ master:0.9, backing:0.8, miss:'muted', windows:'normal',
-      assist:'snap', layout:'auto', approachOverride:0, relaxed:false, speed:100 },
+      assist:'snap', layout:'auto', approachOverride:0, relaxed:false, speed:100, metronome:'auto' },
     binds: JSON.parse(JSON.stringify(DEFAULT_BINDS)),   // vestigial, kept for rollback safety
     calib:{ audio:0, video:0, done:false },
     scores:{},            // key: songId|diff -> {best:{acc,grade,score,combo,wpm}, hist:[acc..12]}
@@ -607,6 +622,10 @@ const AE = {
     this.melodyComp=C.createDynamicsCompressor();
     const M=this.melodyComp; M.threshold.value=-18; M.knee.value=6; M.ratio.value=4; M.attack.value=0.003; M.release.value=0.25;
     this.melodyBus.connect(M); M.connect(this.master);
+    // Perfect hits route through here: brighter, not merely louder
+    this.brightShelf=C.createBiquadFilter(); this.brightShelf.type='highshelf';
+    this.brightShelf.frequency.value=3000; this.brightShelf.gain.value=3;
+    this.brightShelf.connect(this.melodyBus);
     // reverb send (synthesised IR, no assets)
     this.fxSend=C.createGain(); this.fxSend.gain.value=this.fxBase;
     this.convolver=C.createConvolver(); this.convolver.buffer=this._makeIR(1.8);
@@ -650,9 +669,10 @@ const AE = {
   // a judged hit: play the NOTE'S pitch (never a letter-derived pitch), duck the
   // backing, and layer the combo reward voices. `when` exists for the Rhythm
   // Assist quantizer; it defaults to now and can never be in the past.
-  melodyHit(p, vel, dur, sustain, when){
+  // `bright` routes Perfect hits through the +3dB high shelf.
+  melodyHit(p, vel, dur, sustain, when, bright){
     const t=Math.max(when??this.now(), this.now()+0.001);
-    const v=this.piano(p, vel, t, this.melodyBus, sustain? {} : {dur:Math.max(dur,0.25)});
+    const v=this.piano(p, vel, t, bright? this.brightShelf : this.melodyBus, sustain? {} : {dur:Math.max(dur,0.25)});
     this._duck();
     if(this.combo>=20) this.piano(p+12, vel*0.9, t, this.melodyBus, {gainScale:0.15, dur:Math.max(dur,0.25)});
     if(this.combo>=30) this.piano(p+9,  vel*0.9, t, this.melodyBus, {gainScale:0.08, dur:Math.max(dur,0.25)});
@@ -689,9 +709,9 @@ const AE = {
     const v={startT:when, releasing:false, done:false, release(){}, stopNow(){ try{o.stop();}catch(e){} this.done=true; }};
     return v;
   },
-  click(when, accent){
+  click(when, accent, soft){
     const C=this.ctx, o=C.createOscillator(); o.type='sine'; o.frequency.value=accent?1400:1000;
-    const g=C.createGain(); g.gain.setValueAtTime(0.5,when); g.gain.setTargetAtTime(0.0001,when+0.005,0.012);
+    const g=C.createGain(); g.gain.setValueAtTime(soft?0.16:0.5,when); g.gain.setTargetAtTime(0.0001,when+0.005,0.012);
     o.connect(g); g.connect(this.clickGain); o.start(when); o.stop(when+0.06);
     return o;
   },
@@ -742,14 +762,19 @@ const AE = {
   },
 };
 /* ============================================================
-   Bundled songs. Public domain. Notes are [beat, duration, midi].
-   Melody transcriptions follow the scores; the bass lines are
-   simple original accompaniments, not the composers' own.
+   Bundled songs. All public domain. Notes are [beat, dur, midi].
+   Melodies follow the scores where marked; several are excerpts
+   and the simple bass lines are original accompaniments, not
+   the composers' own. section/wordPack/feel drive the shelf,
+   the flavour pack, and swing handling.
    ============================================================ */
 
 const SONGS = [
+
+/* ---------------- STARTERS ---------------- */
 {
   id:'ode', title:'Ode to Joy', composer:'Beethoven', bpm:114, sig:4,
+  section:'starters', feel:'straight',
   melody:[
     [0,1,64],[1,1,64],[2,1,65],[3,1,67],[4,1,67],[5,1,65],[6,1,64],[7,1,62],
     [8,1,60],[9,1,60],[10,1,62],[11,1,64],[12,1.5,64],[13.5,0.5,62],[14,2,62],
@@ -768,25 +793,51 @@ const SONGS = [
   ],
 },
 {
-  id:'koro', title:'Korobeiniki', composer:'Russian folk', bpm:144, sig:4,
-  melody: (()=>{ const A=[
-    [0,1,76],[1,0.5,71],[1.5,0.5,72],[2,1,74],[3,0.5,72],[3.5,0.5,71],
-    [4,1,69],[5,0.5,69],[5.5,0.5,72],[6,1,76],[7,0.5,74],[7.5,0.5,72],
-    [8,1.5,71],[9.5,0.5,72],[10,1,74],[11,1,76],
-    [12,1,72],[13,1,69],[14,1.75,69],
-    [16,1.5,74],[17.5,0.5,77],[18,1,81],[19,0.5,79],[19.5,0.5,77],
-    [20,1.5,76],[21.5,0.5,72],[22,1,76],[23,0.5,74],[23.5,0.5,72],
-    [24,1,71],[25,0.5,71],[25.5,0.5,72],[26,1,74],[27,1,76],
-    [28,1,72],[29,1,69],[30,1.75,69],
-  ]; return A.concat(A.map(n=>[n[0]+32,n[1],n[2]])); })(),
-  backing: (()=>{ const bars=[45,45,40,45,50,45,40,45], out=[];
-    for(let r=0;r<2;r++) bars.forEach((root,i)=>{ const o=r*32+i*4;
-      out.push([o,1,root],[o+1,1,root+7],[o+2,1,root],[o+3,1,root+7]); });
+  id:'twinkle', title:'Twinkle Twinkle', composer:'French traditional', bpm:100, sig:4,
+  section:'starters', feel:'straight',
+  melody: (()=>{ const A=[[0,1,60],[1,1,60],[2,1,67],[3,1,67],[4,1,69],[5,1,69],[6,2,67],
+      [8,1,65],[9,1,65],[10,1,64],[11,1,64],[12,1,62],[13,1,62],[14,2,60]];
+    const B=[[16,1,67],[17,1,67],[18,1,65],[19,1,65],[20,1,64],[21,1,64],[22,2,62],
+      [24,1,67],[25,1,67],[26,1,65],[27,1,65],[28,1,64],[29,1,64],[30,2,62]];
+    return A.concat(B, A.map(n=>[n[0]+32,n[1],n[2]])); })(),
+  backing: (()=>{ const out=[];
+    // simple root/fifth halves per bar
+    const seq=[48,53,48,43, 48,43,48,43, 48,43,48,43];
+    seq.forEach((r,i)=>{ out.push([i*4,2,r],[i*4+2,2,r+7]); });
     return out; })(),
 },
 {
+  id:'frere', title:'Frere Jacques', composer:'French traditional', bpm:110, sig:4,
+  section:'starters', feel:'straight',
+  melody: (()=>{ const out=[];
+    const put=(o,ns)=>ns.forEach(n=>out.push([n[0]+o,n[1],n[2]]));
+    const P1=[[0,1,60],[1,1,62],[2,1,64],[3,1,60]];
+    const P2=[[0,1,64],[1,1,65],[2,2,67]];
+    const P3=[[0,.5,67],[.5,.5,69],[1,.5,67],[1.5,.5,65],[2,1,64],[3,1,60]];
+    const P4=[[0,1,60],[1,1,55],[2,2,60]];
+    put(0,P1); put(4,P1); put(8,P2); put(12,P2); put(16,P3); put(20,P3); put(24,P4); put(28,P4);
+    return out; })(),
+  backing: (()=>{ const out=[]; for(let b=0;b<32;b+=2) out.push([b,1,48],[b+1,1,55]); return out; })(),
+},
+{
+  id:'grace', title:'Amazing Grace', composer:'trad., New Britain (excerpt)', bpm:72, sig:3,
+  section:'starters', feel:'straight',
+  melody:[
+    [0,1,55],
+    [1,2,60],[3,.5,64],[3.5,.5,60],[4,2,64],[6,1,62],[7,2,60],[9,1,57],[10,2,55],[12,1,55],
+    [13,2,60],[15,.5,64],[15.5,.5,60],[16,2,64],[18,1,62],[19,5,67],
+    [24,1,67],[25,2,64],[27,1,62],[28,2,60],[30,1,57],[31,5,60],
+  ],
+  backing:[
+    [1,3,48],[4,3,48],[7,3,53],[10,3,48],[13,3,48],[16,3,48],[19,3,55],[22,3,55],
+    [25,3,48],[28,3,53],[31,3,48],
+  ],
+},
+
+/* ---------------- CLASSICAL ---------------- */
+{
   id:'elise', title:'Fur Elise', composer:'Beethoven', bpm:132, sig:3,
-  // beat unit is the eighth note (3/8); the famous riff is in sixteenths
+  section:'classical', wordPack:'concert', feel:'straight',
   melody:[
     [0,0.5,76],[0.5,0.5,75],
     [1,0.5,76],[1.5,0.5,75],[2,0.5,76],[2.5,0.5,71],[3,0.5,74],[3.5,0.5,72],
@@ -825,23 +876,228 @@ const SONGS = [
     [61,0.5,45],[61.5,0.5,52],[62,0.5,57],
   ],
 },
+{
+  id:'minuet', title:'Minuet in G', composer:'Petzold', bpm:116, sig:3,
+  section:'classical', wordPack:'concert', feel:'straight',
+  melody:[
+    [0,1,74],[1,.5,67],[1.5,.5,69],[2,.5,71],[2.5,.5,72],
+    [3,1,74],[4,1,67],[5,1,67],
+    [6,1,76],[7,.5,72],[7.5,.5,74],[8,.5,76],[8.5,.5,78],
+    [9,1,79],[10,1,67],[11,1,67],
+    [12,1,72],[13,.5,74],[13.5,.5,72],[14,.5,71],[14.5,.5,69],
+    [15,1,71],[16,.5,72],[16.5,.5,71],[17,.5,69],[17.5,.5,67],
+    [18,1,66],[19,.5,67],[19.5,.5,69],[20,.5,71],[20.5,.5,67],
+    [21,3,69],
+    [24,1,74],[25,.5,67],[25.5,.5,69],[26,.5,71],[26.5,.5,72],
+    [27,1,74],[28,1,67],[29,1,67],
+    [30,1,76],[31,.5,72],[31.5,.5,74],[32,.5,76],[32.5,.5,78],
+    [33,1,79],[34,1,67],[35,1,67],
+    [36,1,72],[37,.5,74],[37.5,.5,72],[38,.5,71],[38.5,.5,69],
+    [39,1,71],[40,.5,72],[40.5,.5,71],[41,.5,69],[41.5,.5,67],
+    [42,1,69],[43,.5,71],[43.5,.5,69],[44,.5,67],[44.5,.5,66],
+    [45,3,67],
+  ],
+  backing:[
+    [0,3,43],[3,3,43],[6,3,48],[9,3,43],[12,3,45],[15,3,43],[18,3,50],[21,3,50],
+    [24,3,43],[27,3,43],[30,3,48],[33,3,43],[36,3,45],[39,3,43],[42,3,50],[45,3,43],
+  ],
+},
+{
+  id:'prelude', title:'Prelude in C', composer:'Bach, BWV 846 (excerpt)', bpm:72, sig:4,
+  section:'classical', wordPack:'concert', feel:'straight',
+  melody: (()=>{
+    const bars=[
+      [60,64,67,72,76],[60,62,69,74,77],[59,62,67,74,77],[60,64,67,72,76],
+      [60,64,69,76,81],[60,62,66,69,74],[59,62,67,74,79],[59,60,64,67,72],
+    ];
+    const out=[];
+    bars.forEach((c,bi)=>{ const o=bi*4;
+      for(const h of [0,2]){
+        const seq=[c[0],c[1],c[2],c[3],c[4],c[2],c[3],c[4]];
+        seq.forEach((p,k)=>out.push([o+h+k*0.25,0.25,p]));
+      }
+    });
+    const o=32, c=[60,64,67,72,76];
+    [c[0],c[1],c[2],c[3],c[4],c[2],c[3],c[4]].forEach((p,k)=>out.push([o+k*0.25,0.25,p]));
+    out.push([o+2,4,60]);
+    return out;
+  })(),
+  backing:[],
+},
+{
+  id:'gymno', title:'Gymnopedie No.1', composer:'Satie (excerpt)', bpm:70, sig:3,
+  section:'classical', wordPack:'concert', feel:'straight',
+  melody:[
+    [6,1,78],[7,1,81],[8,1,79],[9,1,78],[10,1,73],[11,1,71],[12,1,73],[13,1,74],[14,4,69],
+    [21,1,78],[22,1,81],[23,1,79],[24,1,78],[25,1,73],[26,1,71],[27,1,73],[28,1,74],[29,6,69],
+  ],
+  backing: (()=>{ const out=[];
+    for(let bar=0;bar<12;bar++){ const o=bar*3, isG=bar%2===0;
+      out.push([o,1,isG?43:50]);
+      const chord=isG?[59,62,66]:[57,61,66];
+      chord.forEach(p=>out.push([o+1,2,p]));
+    }
+    return out; })(),
+},
+{
+  id:'turca', title:'Rondo Alla Turca', composer:'Mozart (excerpt)', bpm:120, sig:2,
+  section:'classical', wordPack:'concert', feel:'straight',
+  melody: (()=>{
+    const P=o=>[
+      [o+0,.25,71],[o+.25,.25,69],[o+.5,.25,68],[o+.75,.25,69],
+      [o+1,.5,72],
+      [o+2,.25,74],[o+2.25,.25,72],[o+2.5,.25,71],[o+2.75,.25,72],
+      [o+3,.5,76],
+      [o+4,.25,77],[o+4.25,.25,76],[o+4.5,.25,75],[o+4.75,.25,76],
+      [o+5,.25,83],[o+5.25,.25,81],[o+5.5,.25,80],[o+5.75,.25,81],
+      [o+6,.25,83],[o+6.25,.25,81],[o+6.5,.25,80],[o+6.75,.25,81],
+      [o+7,1,84],
+    ];
+    const bridge=o=>[[o,.5,81],[o+.5,.5,83],[o+1,.5,84],[o+1.5,.5,83],[o+2,.5,81],[o+2.5,.5,80],[o+3,1,81]];
+    return [...P(0),...bridge(8),...P(12),
+      [20,.5,84],[20.5,.5,83],[21,.5,81],[21.5,.5,80],[22,2,81]];
+  })(),
+  backing: (()=>{ const out=[]; for(let b=0;b<24;b+=2) out.push([b,1,45],[b+1,1,52]); return out; })(),
+},
+{
+  id:'eine', title:'Eine kleine Nachtmusik', composer:'Mozart (excerpt)', bpm:130, sig:4,
+  section:'classical', wordPack:'concert', feel:'straight',
+  melody: (()=>{
+    const A=o=>[[o,1,67],[o+1,1,62],[o+2,1,67],[o+3,1,62],
+      [o+4,.5,67],[o+4.5,.5,62],[o+5,.5,67],[o+5.5,.5,71],[o+6,2,74]];
+    const B=o=>[[o,1,72],[o+1,1,69],[o+2,1,72],[o+3,1,69],
+      [o+4,.5,72],[o+4.5,.5,69],[o+5,.5,66],[o+5.5,.5,69],[o+6,2,62]];
+    return [...A(0),...B(9),...A(18),...B(27),
+      [36,.5,67],[36.5,.5,71],[37,.5,74],[37.5,.5,79],[38,2,79]];
+  })(),
+  backing: (()=>{ const out=[]; for(let b=0;b<40;b+=2) out.push([b,1,43],[b+1,1,50]); return out; })(),
+},
+{
+  id:'canon', title:'Canon in D', composer:'Pachelbel (excerpt)', bpm:64, sig:4,
+  section:'classical', wordPack:'concert', feel:'straight',
+  melody:[
+    [0,2,78],[2,2,76],[4,2,74],[6,2,73],[8,2,71],[10,2,69],[12,2,71],[14,2,73],
+    [16,2,74],[18,2,73],[20,2,71],[22,2,69],[24,2,67],[26,2,66],[28,2,67],[30,2,64],
+    [32,1,62],[33,1,66],[34,1,69],[35,1,67],[36,1,66],[37,1,62],[38,1,66],[39,1,64],
+    [40,1,62],[41,1,59],[42,1,62],[43,1,69],[44,1,67],[45,1,71],[46,1,69],[47,1,67],
+    [48,1,66],[49,1,62],[50,1,64],[51,1,61],[52,2,62],
+  ],
+  backing: (()=>{ const g=[50,45,47,42,43,38,43,45], out=[];
+    for(let c=0;c<3;c++) g.forEach((p,i)=>out.push([c*16+i*2,2,p]));
+    out.push([48,2,50],[50,2,45],[52,2,50]);
+    return out; })(),
+},
+{
+  id:'bee', title:'Flight of the Bumblebee', composer:'Rimsky-Korsakov (excerpt)', bpm:150, sig:4,
+  section:'classical', wordPack:'concert', feel:'straight',
+  // chromatic character study, the joke Expert chart
+  melody: (()=>{ const out=[]; let b=0;
+    const step=p=>{ out.push([b,.25,p]); b+=.25; };
+    for(let rep=0;rep<2;rep++){
+      for(let p=76;p>=64;p--) step(p);
+      [65,64,63,64].forEach(step);
+      for(let p=64;p<=76;p++) step(p);
+      [75,76,77,76].forEach(step);
+    }
+    for(let p=76;p>=64;p--) step(p);
+    out.push([b,2,64]);
+    return out; })(),
+  backing:[],
+},
+
+/* ---------------- RAGTIME ---------------- */
+{
+  id:'entertainer', title:'The Entertainer', composer:'Joplin (excerpt)', bpm:88, sig:4,
+  section:'ragtime', feel:'straight',
+  melody: (()=>{
+    const P=o=>[
+      [o,.25,62],[o+.25,.25,63],[o+.5,.5,64],[o+1,.5,72],[o+1.5,.5,64],[o+2,.5,72],[o+2.5,.5,64],[o+3,1.5,72],
+      [o+5,.25,72],[o+5.25,.25,74],[o+5.5,.25,75],[o+5.75,.25,76],[o+6,.25,72],[o+6.25,.25,74],[o+6.5,.5,76],
+      [o+7,.5,71],[o+7.5,.5,74],[o+8,2,72],
+    ];
+    return [...P(0),...P(10),...P(20),...P(30)];
+  })(),
+  backing: (()=>{ const out=[]; for(let b=0;b<40;b+=2) out.push([b,1,48],[b+1,1,43]); return out; })(),
+},
+
+/* ---------------- SHANTIES & JIGS ---------------- */
+{
+  id:'sailor', title:'Drunken Sailor', composer:'trad. shanty (simplified)', bpm:120, sig:4,
+  section:'shanties', wordPack:'sea', feel:'straight',
+  melody: (()=>{
+    const mono=(o,p,end1,end2)=>{ const out=[];
+      for(let k=0;k<8;k++) out.push([o+k*.5,.5,p]);
+      out.push([o+4,1,end1],[o+5,1,end2]);
+      return out; };
+    const P4=o=>[[o,.5,62],[o+.5,.5,62],[o+1,.5,64],[o+1.5,.5,64],[o+2,.5,65],[o+2.5,.5,65],
+      [o+3,.5,67],[o+3.5,.5,67],[o+4,1,64],[o+5,1,62],[o+6,2,62]];
+    return [
+      ...mono(0,62,65,62), ...mono(8,60,64,60), ...mono(16,62,65,62), ...P4(24),
+      ...mono(32,62,65,62), ...mono(40,60,64,60), ...mono(48,62,65,62), ...P4(56),
+    ];
+  })(),
+  backing: (()=>{ const out=[];
+    const bars=[50,50,48,48,50,50,50,50, 50,50,48,48,50,50,50,50];
+    bars.forEach((r,i)=>out.push([i*4,1,r],[i*4+1,1,r+7],[i*4+2,1,r],[i*4+3,1,r+7]));
+    return out; })(),
+},
+{
+  id:'greensleeves', title:'Greensleeves', composer:'English trad., c.1580', bpm:170, sig:6,
+  section:'shanties', wordPack:'adventure', feel:'jig',
+  // beat unit is the eighth (6/8); A section with both endings
+  melody:[
+    [0,1,69],
+    [1,2,72],[3,1,74],[4,1.5,76],[5.5,.5,77],[6,1,76],
+    [7,2,74],[9,1,71],[10,1.5,67],[11.5,.5,69],[12,1,71],
+    [13,2,72],[15,1,69],[16,1.5,69],[17.5,.5,68],[18,1,69],
+    [19,2,71],[21,1,68],[22,2,64],[24,1,69],
+    [25,2,72],[27,1,74],[28,1.5,76],[29.5,.5,77],[30,1,76],
+    [31,2,74],[33,1,71],[34,1.5,67],[35.5,.5,69],[36,1,71],
+    [37,1.5,72],[38.5,.5,71],[39,1,69],[40,1.5,68],[41.5,.5,66],[42,1,68],
+    [43,5,69],
+  ],
+  backing: (()=>{ const roots=[45,43,45,40,45,43,40, 45,43,45,40,45,43,45], out=[];
+    roots.forEach((r,i)=>{ const o=1+i*3;   // dotted-quarter pulse under the jig
+      out.push([o,3,r]); });
+    return out; })(),
+},
+
+/* ---------------- GAME MUSIC ---------------- */
+{
+  id:'koro', title:'Korobeiniki', composer:'Russian trad., 1861', bpm:144, sig:4,
+  section:'game', feel:'straight',
+  melody: (()=>{ const A=[
+    [0,1,76],[1,0.5,71],[1.5,0.5,72],[2,1,74],[3,0.5,72],[3.5,0.5,71],
+    [4,1,69],[5,0.5,69],[5.5,0.5,72],[6,1,76],[7,0.5,74],[7.5,0.5,72],
+    [8,1.5,71],[9.5,0.5,72],[10,1,74],[11,1,76],
+    [12,1,72],[13,1,69],[14,1.75,69],
+    [16,1.5,74],[17.5,0.5,77],[18,1,81],[19,0.5,79],[19.5,0.5,77],
+    [20,1.5,76],[21.5,0.5,72],[22,1,76],[23,0.5,74],[23.5,0.5,72],
+    [24,1,71],[25,0.5,71],[25.5,0.5,72],[26,1,74],[27,1,76],
+    [28,1,72],[29,1,69],[30,1.75,69],
+  ]; return A.concat(A.map(n=>[n[0]+32,n[1],n[2]])); })(),
+  backing: (()=>{ const bars=[45,45,40,45,50,45,40,45], out=[];
+    for(let r=0;r<2;r++) bars.forEach((root,i)=>{ const o=r*32+i*4;
+      out.push([o,1,root],[o+1,1,root+7],[o+2,1,root],[o+3,1,root+7]); });
+    return out; })(),
+},
 ];
 
-// taught by doing, not by text: four single letters, a 3-letter word, a 5-letter word
+// taught by doing: four single letters, a 3-letter word, a 5-letter word
 const TUTORIAL_SONG = {
   id:'tutorial', title:'Tutorial', composer:'', bpm:90, sig:4,
   melody:[
     [0,1,60],[2,1,64],[4,1,67],[6,1,72],
-    [9,1,60],[10,1,62],[11,1,64],
-    [14,1,60],[15,1,62],[16,1,64],[17,1,65],[18,1,67],
+    [9,.4,60],[9.4,.4,62],[9.8,.4,64],
+    [13,.4,60],[13.4,.4,62],[13.8,.4,64],[14.2,.4,65],[14.6,.4,67],
   ],
   backing:[],
 };
 const TUTORIAL_CAPTIONS = [
-  { b:-2.5, t:'A letter falls. Type it as it crosses the line.' },
-  { b:7.2,  t:'Now a whole word. Only the first letter is timed.' },
-  { b:12.4, t:'Bigger word. Type at your own pace; the song bends to you.' },
-  { b:18.8, t:'That\'s the game. Typing is the instrument.' },
+  { b:-2.5, t:'A letter falls. Type it as the letter meets the bright line.' },
+  { b:7.2,  t:'A fast run becomes a word. Its first letter is timed; the rest is you.' },
+  { b:11.6, t:'Bigger word, same idea. Keep the tempo and it pays extra.' },
+  { b:16.2, t:'That\'s the game. Letters are the tune, words are the flourishes.' },
 ];
 /* ============================================================
    WORD_BANK and keyboard ergonomics data. Words are the input
@@ -1117,11 +1373,51 @@ variable vertical viewpoint violence volatile warranty weakness whatever whereve
 wildlife wireless withdraw workshop yourself`,
 };
 
+// Global tone filter: nothing clinical, violent, bureaucratic or distressing
+// falls out of the sky at you. Concrete and pleasant wins.
+const WORD_BLOCK = new Set(`penalty anxiety failure disease cancer tumour tumor
+illness funeral divorce poison wound agony misery despair panic trauma victim
+debt arrest prison weapon corpse autopsy deficit invoice audit lawsuit eviction
+violence casualty accident disaster criminal assault poverty grave tomb enemy
+combat attack threat crisis danger defeat horror hazard injury suffer stress
+burden hurt harm war sad ill sob cry jail fail fear woe fatal grief crime theft
+rifle cannon upset worry rash virus hunger weary lonely medical medicine nuclear
+offense suspect surgeon nervous worried trouble custody military mortgage
+sergeant syndrome invasion loss tax`.split(/\s+/));
+
 const WORD_BANK = {};
 { const seen=new Set();
   for(let len=2; len<=8; len++){
     WORD_BANK[len]=(WORD_RAW[len]||'').split(/\s+/)
-      .filter(w=>w.length===len && /^[a-z]+$/.test(w) && !seen.has(w) && (seen.add(w),true));
+      .filter(w=>w.length===len && /^[a-z]+$/.test(w) && !WORD_BLOCK.has(w) && !seen.has(w) && (seen.add(w),true));
+  }
+}
+
+/* per-song word packs: the flavour layer. Thin bins fall back to the bank. */
+const WORD_PACKS = {
+adventure:`gold quest sword shield anvil forge ember tavern lantern compass
+dagger cloak torch cavern moss fern oak iron steel coal gem ruby opal scroll
+spell staff bow arrow quiver hunt camp fire smoke dawn dusk banner bridge tower
+gate keep village harvest bounty relic amulet satchel`,
+sea:`sail wave tide mast rope deck hull anchor harbour gull salt foam storm port
+crew keel prow wind sailor voyage island reef whale net hook cargo bell beacon
+rudder lantern galley captain compass horizon current shoal driftwood`,
+nature:`fern moss birch cedar brook meadow thistle clover heron otter badger
+willow amber hazel bramble pebble drizzle breeze acorn nettle heather swallow
+finch orchard blossom hollow ridge`,
+kitchen:`butter honey pepper basil lemon walnut ginger cocoa syrup waffle pickle
+noodle dumpling mango apricot pastry skillet whisk kettle saffron nutmeg`,
+cosmic:`comet orbit nebula lunar solar rocket meteor cosmic planet galaxy crater
+eclipse stardust quasar aurora satellite`,
+concert:`sonata minuet allegro cadence chorale prelude tempo octave treble
+string quill velvet candle chapel rosin bellows encore rondo adagio`,
+};
+const PACK_BINS = {};
+for(const id in WORD_PACKS){
+  PACK_BINS[id]={};
+  for(const w of WORD_PACKS[id].split(/\s+/)){
+    if(!/^[a-z]{3,8}$/.test(w) || WORD_BLOCK.has(w)) continue;
+    (PACK_BINS[id][w.length]=PACK_BINS[id][w.length]||[]).push(w);
   }
 }
 // single-letter runs draw from an ergonomics-ranked pool, not the bank
@@ -1155,10 +1451,11 @@ function hashStr(s){ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCod
 function makeRng(seed){ let x=(seed^SESSION_SEED)||1;
   return ()=>{ x^=x<<13; x^=x>>>17; x^=x<<5; return ((x>>>0)/4294967296); }; }
 /* ============================================================
-   ChartProcessor: Song in, PlayableChart out. The chart is now
-   a queue of RUNS (word-sized groups of notes), not lanes.
-   LETTER IS NOT PITCH: every note keeps its own MIDI pitch in
-   n.p; the letters typed to trigger it are input targets only.
+   ChartProcessor v5. Letters by default, words as flourishes:
+   a run becomes a WORD only when it is genuinely fast
+   (meanIOI < wordThreshold); everything else plays one timed
+   letter per note. Words are ornaments. Letters are the tune.
+   LETTER IS NOT PITCH: every note keeps its own pitch in n.p.
    ============================================================ */
 
 function beatMapper(song){
@@ -1171,38 +1468,57 @@ function beatMapper(song){
   return b=>{ let s=segs[0]; for(const g of segs){ if(g.b<=b+1e-9) s=g; else break; } return s.sec+(b-s.b)*s.spb; };
 }
 
-/* ---------------- run segmentation (replaces contourLanes) ---------------- */
-function segmentRuns(notes, diff){
-  const runs=[]; let cur=null;
-  const close=()=>{ if(cur && cur.notes.length){ runs.push(cur); } cur=null; };
-  for(let i=0;i<notes.length;i++){
-    const n=notes[i], prev=cur && cur.notes[cur.notes.length-1];
-    let split=false;
-    if(!cur) split=true;
-    else if(n.b-(prev.b+prev.db) > 0.5) split=true;                 // rest over an eighth
-    else if(Math.abs(n.p-prev.p) > 7) split=true;                   // leap beyond a fifth
-    else if(cur.notes.length >= diff.maxWordLength) split=true;     // hard cap
+/* candidate grouping: rests, leaps, the length cap, and long holds end a group */
+function buildCandidates(notes, diff){
+  const cands=[]; let cur=null;
+  const close=()=>{ if(cur && cur.notes.length) cands.push(cur); cur=null; };
+  for(const n of notes){
+    const prev=cur && cur.notes[cur.notes.length-1];
+    let split=!cur;
+    if(prev){
+      if(n.b-(prev.b+prev.db) > 0.5) split=true;               // rest over an eighth
+      else if(Math.abs(n.p-prev.p) > 7) split=true;            // leap beyond a fifth
+      else if(cur.notes.length >= diff.maxWordLength) split=true;
+    }
     if(split){ close(); cur={ t:n.t, notes:[] }; }
-    // hold constraint: a hold can only ever be the FINAL note of a run
-    if(n.hold && n.d < 0.8) n.hold=false;    // short holds play as normal notes
     cur.notes.push(n);
-    if(n.hold) close();                       // long holds end their run
+    if(n.hold && n.d>=0.8) close();                            // long holds end their group
   }
   close();
-  // merge orphan singles into the previous run when the gap is tiny
-  for(let i=runs.length-1;i>0;i--){
-    const r=runs[i], p=runs[i-1], pl=p.notes[p.notes.length-1];
-    if(r.notes.length===1 && !pl.hold && p.notes.length<diff.maxWordLength
-       && r.t-(pl.t+pl.d) < 0.15 && Math.abs(r.notes[0].p-pl.p)<=7){
-      p.notes.push(r.notes[0]); runs.splice(i,1);
-    }
+  return cands;
+}
+
+function segmentRuns(notes, diff, thr){
+  const runs=[];
+  for(const c of buildCandidates(notes,diff)){
+    const n=c.notes.length;
+    const ioi = n>1 ? (c.notes[n-1].t-c.notes[0].t)/(n-1) : 1e9;
+    if(n>=3 && ioi<thr){ c.isWord=true; runs.push(c); }        // a genuine flurry
+    else for(const note of c.notes) runs.push({ t:note.t, notes:[note], isWord:false });
   }
+  // never two words back to back: at least 2 letters between; explode the shorter
+  for(let guard=0; guard<200; guard++){
+    let fixed=true, since=99, last=-1;
+    for(let i=0;i<runs.length;i++){
+      if(runs[i].isWord){
+        if(last>=0 && since<2){
+          const kill = runs[last].notes.length<=runs[i].notes.length ? last : i;
+          const singles=runs[kill].notes.map(n=>({t:n.t,notes:[n],isWord:false}));
+          runs.splice(kill,1,...singles);
+          fixed=false; break;
+        }
+        last=i; since=0;
+      } else since++;
+    }
+    if(fixed) break;
+  }
+  // words may not carry a hold anywhere except the final note
+  for(const r of runs) if(r.isWord) for(let k=0;k<r.notes.length-1;k++) r.notes[k].hold=false;
   return runs;
 }
 
-/* lyric mode: the text is the constraint, the melody bends around it */
+/* lyric mode: unchanged in spirit; the pasted text is all words */
 function segmentLyric(notes, words, diff){
-  // pre-split anything over maxWordLength, hyphenating the break
   const chunks=[];
   for(const w of words){
     let rest=w;
@@ -1215,17 +1531,17 @@ function segmentLyric(notes, words, diff){
   if(!chunks.length) return null;
   const runs=[]; let i=0, ci=0;
   while(i<notes.length){
-    const c=chunks[ci%chunks.length]; ci++;   // loop the text when it runs out
+    const c=chunks[ci%chunks.length]; ci++;
     const take=Math.min(c.word.length, notes.length-i);
     const group=notes.slice(i,i+take);
-    for(let k=0;k<group.length-1;k++) group[k].hold=false;   // holds only at run end
-    runs.push({ t:group[0].t, notes:group, word:c.word.slice(0,take), hyphen:c.hyphen });
+    for(let k=0;k<group.length-1;k++) group[k].hold=false;
+    runs.push({ t:group[0].t, notes:group, word:c.word.slice(0,take), hyphen:c.hyphen, isWord:take>1 });
     i+=take;
   }
   return runs;
 }
 
-/* ---------------- word selection ---------------- */
+/* ---------------- word and letter selection ---------------- */
 function wordScore(w, run, bankIndex, bankLen){
   const pairs=w.length-1;
   let handAlt=0, rowJumps=0, sameFinger=0, doubled=0;
@@ -1250,42 +1566,57 @@ function wordScore(w, run, bankIndex, bankLen){
        - 0.10*(doubled>0?1:0);
 }
 
-function assignWords(runs, diff, song, diffKey){
+function assignWords(runs, diff, song, diffKey, opts={}){
   const rng=makeRng(hashStr(song.id+'|'+diffKey));
-  const recent={};                       // per length, last 25 used
-  const lastFirsts=[];                   // first letters of the last 3 runs
-  const pickSingle=()=>{
-    const pool = diff.homeRow
-      ? (rng()<0.7? SINGLE_TIERS[0] : rng()<0.85? SINGLE_TIERS[1] : SINGLE_TIERS[2])
-      : SINGLE_TIERS[Math.floor(rng()*3)];
-    for(let tries=0;tries<12;tries++){
-      const ch=pool[Math.floor(rng()*pool.length)];
-      if(!lastFirsts.includes(ch)) return ch;
+  const recent={}, lastFirsts=[];
+  let lastSingle='';
+  const minP=opts.minP??48, range=Math.max((opts.maxP??72)-minP,1);
+  const pack = opts.pack && PACK_BINS[opts.pack];
+
+  // single letters correlate keyboard position with pitch: over a phrase your
+  // hand physically travels the shape of the melody
+  const pickSingle=(note)=>{
+    const prefCol=(note.p-minP)/range*9;
+    let best=null,bs=-1e9;
+    for(const ch of 'abcdefghijklmnopqrstuvwxyz'){
+      if(ch===lastSingle || lastFirsts.includes(ch)) continue;
+      const tier = SINGLE_TIERS[0].includes(ch)? (diff.homeRow?2.0:1.2)
+                 : SINGLE_TIERS[1].includes(ch)? 0.6 : 0;
+      const s = tier - Math.abs((KB_POS[ch]?.x??5)-prefCol)*0.35 + rng()*0.15;
+      if(s>bs){ bs=s; best=ch; }
     }
-    return 'abcdefghijklmnopqrstuvwxyz'[Math.floor(rng()*26)];
+    lastSingle=best||'f';
+    return lastSingle;
   };
+
+  const tryList=(list,run)=>{
+    if(!list||!list.length) return null;
+    const used=recent[run.notes.length]||(recent[run.notes.length]=[]);
+    let best=null,bs=-1e9;
+    for(let pass=0;pass<3 && !best;pass++){
+      for(let bi=0;bi<list.length;bi++){
+        const w=list[bi];
+        if(pass<2 && used.includes(w)) continue;
+        if(pass<1 && lastFirsts.includes(w[0])) continue;
+        const s=wordScore(w,run,bi,list.length)+rng()*0.06;
+        if(s>bs){ bs=s; best=w; }
+      }
+    }
+    return best;
+  };
+
   for(const run of runs){
     if(run.word){ /* lyric mode already attached */ }
-    else if(run.notes.length===1){ run.word=pickSingle(); }
+    else if(run.notes.length===1){ run.word=pickSingle(run.notes[0]); }
     else {
       const len=Math.min(run.notes.length,8);
       const bank=WORD_BANK[len]||[];
+      run.word = tryList(pack&&pack[len],run) || tryList(bank,run)
+              || ('aeiou'[len%5]).repeat(len);
       const used=recent[len]||(recent[len]=[]);
-      let best=null, bestS=-1e9;
-      for(let pass=0;pass<3 && !best;pass++){
-        for(let bi=0;bi<bank.length;bi++){
-          const w=bank[bi];
-          if(pass<2 && used.includes(w)) continue;                    // no-repeat window
-          if(pass<1 && lastFirsts.includes(w[0])) continue;           // first-letter collision
-          const s=wordScore(w,run,bi,bank.length)+rng()*0.06;
-          if(s>bestS){ bestS=s; best=w; }
-        }
-      }
-      run.word=best||('aeiou'[len%5]).repeat(len);                    // bank exhausted: degenerate fallback
       used.push(run.word); if(used.length>25) used.shift();
     }
     run.word=run.word.slice(0,run.notes.length);
-    // Expert: uppercase marks an accidental and demands Shift
     if(diff.mixedCase)
       run.word=[...run.word].map((ch,i)=>isBlackKey(run.notes[i].p)?ch.toUpperCase():ch).join('');
     lastFirsts.push(run.word[0].toLowerCase()); if(lastFirsts.length>3) lastFirsts.shift();
@@ -1311,12 +1642,11 @@ function processChart(song, diffKey, customDiff, opts={}){
   let mel = mk(song.melody||[]);
   const backing = mk(song.backing||[]);
 
-  // chords ARPEGGIATE now, bottom to top with 40ms internal spacing; extras
-  // beyond the difficulty's cap join the backing. Runs before density culling.
+  // chords arpeggiate bottom to top; extras beyond the cap join the backing
   const arp=[]; let i=0;
   while(i<mel.length){
     let j=i; while(j<mel.length && mel[j].t-mel[i].t<0.012) j++;
-    const group=mel.slice(i,j);                       // already pitch-ascending at equal t
+    const group=mel.slice(i,j);
     group.slice(0,diff.chordMax).forEach((n,k)=>{ n.t+=k*0.04; n.b+=k*0.01; arp.push(n); });
     for(const n of group.slice(diff.chordMax)) backing.push(n);
     i=j;
@@ -1324,7 +1654,6 @@ function processChart(song, diffKey, customDiff, opts={}){
   mel=arp.sort((a,b)=>a.t-b.t);
   backing.sort((a,b)=>a.t-b.t);
 
-  // phrase edges survive culling
   let phrase=0;
   for(let k=0;k<mel.length;k++){
     const n=mel[k];
@@ -1332,8 +1661,6 @@ function processChart(song, diffKey, customDiff, opts={}){
   }
   if(mel.length){ mel[0].phraseStart=true; mel[mel.length-1].phraseEnd=true; }
 
-  // density: typing is roughly half as fast as lane tapping. Two limits,
-  // a 5s mean and a 1s burst, both in keystrokes.
   const prio=n=>{
     if(n.phraseStart||n.phraseEnd) return 1e9;
     let s=0;
@@ -1362,13 +1689,32 @@ function processChart(song, diffKey, customDiff, opts={}){
 
   for(const n of mel) n.hold = n.d>0.4;
 
-  // segmentation, then words
-  let runs = opts.lyricWords && opts.lyricWords.length
-    ? segmentLyric(mel, opts.lyricWords, diff)
-    : segmentRuns(mel, diff);
-  if(!runs) runs=segmentRuns(mel,diff);
+  let minP=127,maxP=0;
+  for(const n of mel){ minP=Math.min(minP,n.p); maxP=Math.max(maxP,n.p); }
+  if(!mel.length){ minP=48; maxP=72; }
 
-  // deadlines in chart seconds; Game rescales to real time via speed
+  // segmentation with the word-share enforcement loop. Note: the spec words its
+  // threshold arithmetic as "raise = stricter"; implemented convergently
+  // (share too high -> smaller ms -> fewer words).
+  const target=diff.wordShare??0.18;
+  let thr=diff.wordThreshold??0.16, runs=null, share=0;
+  if(opts.lyricWords && opts.lyricWords.length){
+    runs=segmentLyric(mel, opts.lyricWords, diff);
+  }
+  if(!runs){
+    for(let iter=0;iter<6;iter++){
+      runs=segmentRuns(mel,diff,thr);
+      share = runs.length? runs.filter(r=>r.isWord).length/runs.length : 0;
+      if(share>target+0.10 && thr>0.05){ thr-=0.020; continue; }
+      if(share<target-0.10 && thr<0.40){ thr+=0.020; continue; }
+      break;
+    }
+    console.log(`[chart] ${song.title} / ${diff.label||diffKey}: ${runs.length} runs, `
+      +`${(share*100).toFixed(0)}% words, threshold ${(thr*1000)|0}ms`);
+  } else {
+    share = runs.length? runs.filter(r=>r.isWord).length/runs.length : 0;
+  }
+
   const setDeadlines=()=>{
     for(let k=0;k<runs.length;k++){
       const r=runs[k], last=r.notes[r.notes.length-1];
@@ -1379,46 +1725,42 @@ function processChart(song, diffKey, customDiff, opts={}){
   };
   setDeadlines();
 
-  // validation: repair anything demanding over 140% of the tier's target WPM
+  // validation: repair word runs demanding over 140% of the tier's target WPM
   let repaired=0;
   for(let k=0;k<runs.length;k++){
     const r=runs[k];
-    if(r.requiredWPM<=diff.targetWPM*1.4) continue;
+    if(r.notes.length===1 || r.requiredWPM<=diff.targetWPM*1.4) continue;
     repaired++;
-    if(r.notes.length>=4){                                 // split the run
+    if(r.notes.length>=4){
       const half=Math.ceil(r.notes.length/2);
-      const tail={ t:r.notes[half].t, notes:r.notes.slice(half) };
+      const tail={ t:r.notes[half].t, notes:r.notes.slice(half), isWord:r.notes.length-half>=3 };
       if(r.word){ tail.word=r.word.slice(half); tail.hyphen=r.hyphen; r.word=r.word.slice(0,half); r.hyphen=true; }
-      r.notes=r.notes.slice(0,half);
+      r.notes=r.notes.slice(0,half); r.isWord=r.notes.length>=3;
       runs.splice(k+1,0,tail);
-    } else if(r.notes.length>1){                           // drop to a single letter
+    } else {
       for(const n of r.notes.slice(1)) backing.push(n);
       backing.sort((a,b)=>a.t-b.t);
-      r.notes=[r.notes[0]];
+      r.notes=[r.notes[0]]; r.isWord=false; delete r.word;
     }
   }
   if(repaired) setDeadlines();
 
-  assignWords(runs, diff, song, diffKey);
+  assignWords(runs, diff, song, diffKey, {pack:song.wordPack, minP, maxP});
 
-  let minP=127,maxP=0,noteCount=0;
-  for(const r of runs) for(const n of r.notes){ minP=Math.min(minP,n.p); maxP=Math.max(maxP,n.p); noteCount++; }
-  if(!noteCount){ minP=48; maxP=72; }
-
+  let noteCount=0; for(const r of runs) noteCount+=r.notes.length;
   const lastRun=runs[runs.length-1];
   const lastN=lastRun? lastRun.notes[lastRun.notes.length-1] : {t:0,d:0};
   const lastB=backing.length? backing[backing.length-1] : {t:0,d:0};
-  const meanWPM=runs.length? runs.reduce((a,r)=>a+r.requiredWPM,0)/runs.length : 0;
-
-  if(repaired>runs.length*0.15 && !customDiff)
-    Toast.show('This chart fights the '+(diff.label||diffKey)+' tier. A lower one may flow better.',{once:true});
+  const duration=Math.max(lastN.t+lastN.d, lastB.t+lastB.d);
+  // WPM badge: honest keystrokes over the whole song
+  const meanWPM=duration>0? Math.round((noteCount/5)/(duration/60)) : 0;
 
   return {
     song, diffKey, diff, runs, backing,
     minP, maxP, noteCount, culled, repaired,
-    meanWPM:Math.round(meanWPM),
-    duration:Math.max(lastN.t+lastN.d, lastB.t+lastB.d),
-    sig, spb:60/((song.tempoMap&&song.tempoMap[0])? song.tempoMap[0][1] : (song.bpm||120)),
+    wordShare:share, wordThreshold:thr, meanWPM,
+    duration, sig,
+    spb:60/((song.tempoMap&&song.tempoMap[0])? song.tempoMap[0][1] : (song.bpm||120)),
   };
 }
 /* ============================================================
@@ -1459,6 +1801,7 @@ const R = {
     this.hw=cvh.getContext('2d'); this.hud=cvu.getContext('2d');
     this.chart=chart;
     this.rings=[]; this.popups=[]; this.ticks=[]; this.launches=[]; this.streaks=[];
+    this.missSegs=[]; this.brightSpans=[]; this.bandFlashT=0;
     this.ribbonGlow.fill(0); this.downChars.clear(); this.wrongFlash={};
     this.drawFrom=0; this.ladder=0; this.fpsBuf=[]; this.meanOff=0; this.offSum=0; this.offN=0;
     this.parts=Array.from({length:300},()=>({active:false}));
@@ -1501,6 +1844,7 @@ const R = {
   onFirstKey(run, judgement){
     const x=run._x??this.xOf(run.idx);
     this.rings.push({x,t0:performance.now(),color:'#FBBF24',perfect:judgement==='perfect'});
+    if(judgement==='perfect') this.bandFlashT=performance.now();
     this.popup(x, judgement.toUpperCase(),
       judgement==='perfect'?'#FFFFFF':judgement==='great'?'#FBBF24':'rgba(200,205,220,.75)');
     this.punchT=performance.now(); this.punchBig=judgement==='perfect';
@@ -1512,6 +1856,13 @@ const R = {
     this.popup(x,'LATE','rgba(150,155,170,.8)');
     this.spawnParts('miss',x,this.hitY,[120,124,138]);
   },
+  onMissRun(run){
+    const x=run._x??this.xOf(run.idx);
+    this.missSegs.push({x, w:run._w||70, t0:performance.now()});
+    this.popup(x,'MISS','#FB7185');
+    this.spawnParts('miss',x,this.hitY,[120,124,138]);
+  },
+  onTempo(run){ this.popup(run._x??this.xOf(run.idx),'IN TEMPO','#FBBF24'); },
   onClean(run, txt){
     const x=run? (run._x??this.xOf(run.idx)) : this.W/2;
     this.popup(x, txt||'CLEAN','#FFFFFF');
@@ -1607,20 +1958,46 @@ const R = {
       hw.stroke();
     }
 
-    // hit line: pulses on the beat, punches on first keys
+    // THE HIT ZONE: a band whose height IS the Good window projected into screen
+    // space, so it resizes with approach time and strictness automatically.
+    const goodW=Game.win.letter.good;
+    const bandH=Math.max(goodW/scrollT*(this.hitY-this.spawnY),8);
+    const beatIdx=Math.floor(disp/this.chart.spb);
+    const barBeat=((beatIdx%this.chart.sig)+this.chart.sig)%this.chart.sig===0;
     const beatPhase=((disp/this.chart.spb)%1+1)%1, beatEnv=Math.exp(-beatPhase*5);
     let punch=0;
     if(this.punchT && now-this.punchT<50) punch=(this.punchBig?0.10:0.06)*(1-(now-this.punchT)/50);
-    const hlA=0.55+0.08*beatEnv+punch*2;
-    const grad=hw.createLinearGradient(0,this.hitY-40,0,this.hitY+20);
-    grad.addColorStop(0,'rgba(251,191,36,0)'); grad.addColorStop(0.66,`rgba(251,191,36,${0.22*hlA})`);
-    grad.addColorStop(0.72,`rgba(255,240,200,${0.9*hlA})`); grad.addColorStop(1,'rgba(251,191,36,0)');
-    hw.fillStyle=grad;
-    hw.save(); hw.translate(0,this.hitY); hw.scale(1,1+punch); hw.translate(0,-this.hitY);
-    hw.fillRect(this.W*0.08,this.hitY-40,this.W*0.84,60);
+    const baseA=0.55+(barBeat?0.20:0.12)*beatEnv+punch*2;   // the band shows the beat
+    const warm=barBeat?'255,214,130':'251,191,36';
+    const bx=this.W*0.08, bw=this.W*0.84;
+    hw.save(); hw.globalCompositeOperation='lighter';
+    const bg=hw.createLinearGradient(0,this.hitY-bandH,0,this.hitY+bandH);
+    bg.addColorStop(0,`rgba(${warm},${0.06*baseA})`);
+    bg.addColorStop(0.5,`rgba(${warm},${0.14*baseA})`);
+    bg.addColorStop(1,`rgba(${warm},${0.06*baseA})`);
+    hw.fillStyle=bg; hw.fillRect(bx,this.hitY-bandH,bw,bandH*2);
+    // the zone lights up where a typable word is, not across the full width
+    hw.fillStyle=`rgba(${warm},${0.09*baseA})`;
+    for(const s of this.brightSpans) hw.fillRect(s.x-s.w/2-8,this.hitY-bandH,s.w+16,bandH*2);
     hw.restore();
-    g.fillStyle=`rgba(251,191,36,${0.5*hlA})`;
-    g.fillRect(this.W*0.08,this.hitY-5,this.W*0.84,10);
+    hw.fillStyle='rgba(251,191,36,0.25)';                    // arriving / expiring edges
+    hw.fillRect(bx,this.hitY-bandH,bw,1);
+    hw.fillRect(bx,this.hitY+bandH,bw,1);
+    const pg=hw.createLinearGradient(0,this.hitY-30,0,this.hitY+30);
+    pg.addColorStop(0,'rgba(251,191,36,0)'); pg.addColorStop(0.5,`rgba(255,240,200,${0.45*baseA})`); pg.addColorStop(1,'rgba(251,191,36,0)');
+    hw.fillStyle=pg; hw.fillRect(bx,this.hitY-30,bw,60);
+    hw.save(); hw.translate(0,this.hitY); hw.scale(1,1+punch); hw.translate(0,-this.hitY);
+    hw.fillStyle=`rgba(255,240,200,${0.95*baseA})`; hw.fillRect(bx,this.hitY-1.5,bw,3);   // the perfect line
+    hw.restore();
+    if(now-this.bandFlashT<35){ hw.fillStyle='rgba(255,255,255,0.45)'; hw.fillRect(bx,this.hitY-bandH,bw,bandH*2); }
+    this.missSegs=this.missSegs.filter(m=>{
+      const u=(now-m.t0)/400; if(u>=1) return false;
+      hw.fillStyle=`rgba(251,113,133,${0.8*(1-u)})`;
+      hw.fillRect(m.x-m.w/2,this.hitY-1.5,m.w,3);
+      return true;
+    });
+    g.fillStyle=`rgba(251,191,36,${0.5*baseA})`;
+    g.fillRect(bx,this.hitY-5,bw,10);
 
     this._drawWords(disp,scrollT,now);
     this._drawLaunches(now,g);
@@ -1644,25 +2021,36 @@ const R = {
   },
 
   _drawWords(disp,scrollT,now){
-    const hw=this.hw, g=this.glow, runs=Game.runs;
+    const hw=this.hw, g=this.glow, runs=Game.runs, jt=Game.judgeTime();
     while(this.drawFrom<runs.length){
       const r=runs[this.drawFrom];
-      if(r.done && r.rt<disp-0.5) this.drawFrom++; else break;
+      const gone = r.done && (disp-r.rt > ((r.judged==='miss'||r.graced)?1.2:0.5));
+      if(gone) this.drawFrom++; else break;
     }
     const locked=Game.activeRun;
+    const spans=[]; let focusRun=null;
     for(let i=this.drawFrom;i<runs.length;i++){
       const run=runs[i]; run.idx=i;
       if(run.rt>disp+scrollT+0.5) break;
-      if(run.done) continue;
+      const dead=run.done && (run.judged==='miss'||run.graced);
+      if(run.done && !dead) continue;              // completed words vanish into the launch
+      const w=Game.winOf(run);
+      const typable=!run.done && jt>run.rt-w.good-0.06;   // QUEUED -> TYPABLE -> DEAD
       let d=(run.rt-disp)/scrollT;
       const spawnAge=disp-(run.rt-scrollT);
       const dc=clamp(d,0,1);
-      const y=this.yAt(Math.max(d,0));          // a word waits ON the line until its deadline
-      const size=lerp(64,18,dc)*clamp(this.W/900,0.68,1);
+      const y=this.yAt(d);                          // no waiting at the line: it keeps falling
+      if(y>this.ribbonY-8){ continue; }
+      let size=lerp(64,18,dc)*clamp(this.W/900,0.68,1);
+      if(typable) size*=1.06;
       const order=i-Game.runPtr;
       let alpha=(1-0.55*dc)*clamp(spawnAge/0.2,0,1)
                *(order<=0?1: order===1?0.55: order===2?0.30:0.18);
-      if(locked && run!==locked) alpha*=0.45;
+      if(dead) alpha=0.3*clamp(1-(disp-run.rt)/1.0,0,1);
+      else if(!typable) alpha*=0.45;                // QUEUED reads dim at a glance
+      if(locked && run!==locked && !dead) alpha*=0.45;
+      if(run.flickerT && now-run.flickerT<160) alpha=Math.min(alpha*1.8+0.25,1);  // "not yet"
+      if(alpha<=0.01) continue;
       let x=run._x=this.xOf(i);
       if(run.shakeT && now-run.shakeT<90) x+=Math.sin((now-run.shakeT)/6)*3;
 
@@ -1674,6 +2062,7 @@ const R = {
       const total=widths.reduce((a,b)=>a+b,0)+tracking*(disp2.length-1);
       let lx=x-total/2;
       const isActive=run===locked;
+      const showCaret=isActive || (typable && !locked && run===runs[Game.runPtr]);
       const xs=[]; const caret=isActive? Game.caret : 0;
       for(let k=0;k<disp2.length;k++){
         const ch=disp2[k]; xs.push(lx+widths[k]/2);
@@ -1681,7 +2070,8 @@ const R = {
         const typed=isActive && k<caret;
         const isNext=isActive && k===caret;
         const rgb=this.letterRGB(i,ch==='-'?'a':ch);
-        if(isHyphen){ hw.fillStyle=`rgba(150,155,170,${0.5*alpha})`; }
+        if(dead){ hw.fillStyle=`rgba(140,145,160,${alpha})`; }
+        else if(isHyphen){ hw.fillStyle=`rgba(150,155,170,${0.5*alpha})`; }
         else if(typed){ hw.fillStyle=`rgba(160,164,178,${0.25*alpha})`; }
         else if(isNext){
           const pu=0.7+0.3*Math.sin(now/110);
@@ -1693,8 +2083,10 @@ const R = {
         lx+=widths[k]+tracking;
       }
       run._layout={xs, y:y-size*0.35, size};
-      if(isActive){
-        // caret + progress underline
+      run._w=total;
+      if(typable) spans.push({x, w:total});
+      if(!focusRun && typable) focusRun=run;
+      if(showCaret){
         const cx = caret<xs.length? xs[caret]-widths[Math.min(caret,widths.length-1)]/2-tracking/2 : lx;
         hw.fillStyle=`rgba(255,255,255,${0.85*alpha})`;
         hw.fillRect(cx-1,y-size*0.85,2,size*0.95);
@@ -1703,13 +2095,21 @@ const R = {
         hw.fillStyle='rgba(255,255,255,0.12)';
         hw.fillRect(x-total/2,y+size*0.18,total,1);
       }
-      // untyped words feed the glow faintly so the stream blooms
-      g.globalAlpha=alpha*(1-dc)*(1-dc)*0.5;
-      g.font=`600 ${size}px -apple-system,system-ui,sans-serif`;
-      g.fillStyle=rgbCss(...this.letterRGB(i,run.word[0]),0.8);
-      g.fillText(run.word,x-total/2,y);
-      g.globalAlpha=1;
+      if(!dead){
+        g.globalAlpha=alpha*(1-dc)*(1-dc)*0.5;
+        g.font=`600 ${size}px -apple-system,system-ui,sans-serif`;
+        g.fillStyle=rgbCss(...this.letterRGB(i,run.word[0]),0.8);
+        g.fillText(run.word,x-total/2,y);
+        g.globalAlpha=1;
+      }
       hw.restore();
+    }
+    this.brightSpans=spans;
+    // landing marker: a faint guide from the focus word down to the perfect line
+    const fr=locked||focusRun;
+    if(fr && !fr.done && fr._x!=null && fr._layout && fr._layout.y<this.hitY-10){
+      hw.strokeStyle='rgba(255,255,255,0.15)'; hw.lineWidth=1;
+      hw.beginPath(); hw.moveTo(fr._x,fr._layout.y+fr._layout.size*0.5); hw.lineTo(fr._x,this.hitY-3); hw.stroke();
     }
   },
 
@@ -1828,6 +2228,22 @@ const R = {
     }
     if(Game.mult>1){ c.textAlign='right'; c.fillStyle='#FBBF24'; c.font='700 16px -apple-system,system-ui,sans-serif';
       c.fillText('x'+Game.mult, this.W-18, 56); }
+    if(Game.pStreak>=2){   // being on the beat gets its own metric
+      c.textAlign='center'; c.fillStyle='#FBBF24'; c.font='700 13px -apple-system,system-ui,sans-serif';
+      c.fillText(`PERFECT ${Game.pStreak}`, this.W/2, 116);
+    }
+    if(Game.debug){
+      c.textAlign='left'; c.font='11px ui-monospace,Menlo,monospace'; c.fillStyle='#A3E635';
+      const jt=Game.judgeTime();
+      const L=[`jt ${jt.toFixed(3)}  runPtr ${Game.runPtr}`,
+        `active ${Game.activeRun? '"'+Game.activeRun.word+'" caret '+Game.caret : 'none'}`];
+      for(let i=Game.runPtr;i<Math.min(Game.runPtr+3,Game.runs.length);i++){
+        const r=Game.runs[i], w=Game.winOf(r);
+        const st=r.done? (r.judged==='miss'?'DEAD':'done') : jt>r.rt-w.good-0.06? 'TYPABLE':'QUEUED';
+        L.push(`#${i} "${r.word}" rt ${r.rt.toFixed(2)} win [${(r.rt-w.good-0.06).toFixed(2)}..${(r.rt+w.good).toFixed(2)}] ${st}`);
+      }
+      L.forEach((s,i)=>c.fillText(s,14,136+i*14));
+    }
 
     c.textAlign='center';
     this.popups=this.popups.filter(p=>{
@@ -1942,6 +2358,13 @@ const Game = {
   resumeTarget:null, raf:0, pausedJt:0, endTimer:0, win:null,
   heldCodes:new Set(), waitMode:false, strictMode:false,
   missGraceUntil:-1/0, unmatchedLog:[],
+  pStreak:0, bestPStreak:0, debug:false, metroIdx:0, _metro:false,
+
+  winOf(run){ return run.len===1? this.win.letter : this.win.word; },
+  metroOn(){
+    const m=Save.data.settings.metronome;
+    return m==='on' || (m==='auto' && !this.tutorial && (this.diffKey==='easy'||this.diffKey==='medium'));
+  },
 
   calibA(){ return (Save.data.calib.audio||0)/1000; },
   calibV(){ return (Save.data.calib.video||0)/1000; },
@@ -1993,7 +2416,7 @@ const Game = {
 
   _resetRun(){
     this.score=0; this.combo=0; this.maxCombo=0; this.mult=1;
-    this.counts={perfect:0,great:0,good:0,late:0,overhit:0};
+    this.counts={perfect:0,great:0,good:0,miss:0,late:0,overhit:0};
     this.offsets=[]; this.baseSum=0; this.judgedRuns=0;
     this.correctKeys=0; this.totalKeys=0; this.errors=0; this.keyErrors={};
     this.cleanStreak=0; this.bestStreak=0; this.firstKeyOffsets=[];
@@ -2001,6 +2424,7 @@ const Game = {
     this.activeRun=null; this.caret=0; this.hold=null;
     this.resumeTarget=null; this.heldCodes.clear();
     this.missGraceUntil=-1/0; this.unmatchedLog=[];
+    this.pStreak=0; this.bestPStreak=0;
     AE.setCombo(0);
     clearTimeout(this.endTimer); this.endTimer=0;
   },
@@ -2008,6 +2432,8 @@ const Game = {
   _launch(fromJt){
     const now=AE.now();
     this.startCtx = now - fromJt;
+    this._metro=this.metroOn();
+    this.metroIdx=Math.max(0, Math.ceil(Math.max(fromJt,0)/(this.chart.spb/this.speed)-1e-6));
     for(let i=0;i<3;i++){ const t=this.startCtx+fromJt+i; if(t>now-0.01 && fromJt+i<0) AE.click(Math.max(t,now+0.01), i===2); }
     this.state='playing';
     clearInterval(this.schedTimer);
@@ -2026,6 +2452,14 @@ const Game = {
       const v=AE.backingNote(n.p, n.v, when, n.rd);
       if(v) this.schedVoices.push(v);
     }
+    if(this._metro){
+      const spbR=this.chart.spb/this.speed, end=this.chart.duration/this.speed;
+      while(this.metroIdx*spbR<=horizon && this.metroIdx*spbR<end){
+        AE.click(Math.max(this.startCtx+this.metroIdx*spbR, AE.now()+0.005),
+          this.metroIdx%this.chart.sig===0, true);
+        this.metroIdx++;
+      }
+    }
     if(this.schedVoices.length>40) this.schedVoices=this.schedVoices.filter(v=>!v.done);
   },
 
@@ -2036,13 +2470,18 @@ const Game = {
       this.startCtx = AE.now() - (wr.rt + this.calibA());
     }
     const jt=this.judgeTime();
-    // deadlines: unfired notes become a grace cluster, combo survives
+    // HARD COMMITMENT: an unstarted run is a MISS the moment its window closes.
+    // No word ever waits at the line. Started words expire at their deadline
+    // into a grace cluster (combo survives that, not a cold miss).
     while(this.runPtr<this.runs.length){
       const run=this.runs[this.runPtr];
       if(run.done){ this.runPtr++; continue; }
-      if(!this.waitMode && jt>run.deadline){ this._graceRun(run,jt); this.runPtr++; continue; }
+      if(this.waitMode) break;
+      if(!run.locked && jt>run.rt+this.winOf(run).good){ this._missRun(run,jt); this.runPtr++; continue; }
+      if(run.locked && jt>run.deadline){ this._graceRun(run,jt); this.runPtr++; continue; }
       break;
     }
+    if(this.activeRun && this.activeRun.done){ this.activeRun=null; this.caret=0; }   // stale-lock safety
     // a sustain held well past its tail releases itself cleanly
     if(this.hold && jt>this.hold.tailRt+0.12) this._releaseHold(false,true);
     if(this.state==='playing' && this.runPtr>=this.runs.length && jt>this.chart.duration/this.speed){
@@ -2060,6 +2499,7 @@ const Game = {
     if(k==='Shift'){ down? AE.pedalDown():AE.pedalUp(); return true; }
     if(k==='Backspace'||k==='Tab') return true;    // consumed, no correction in a rhythm game
     if(e.isComposing) return true;                  // IME active
+    if(down && k==='`'){ this.debug=!this.debug; return true; }
     if(k.length!==1) return false;
     if(down){
       if(this.heldCodes.has(e.code)) return true;   // OS key repeat
@@ -2079,9 +2519,9 @@ const Game = {
 
   _press(ch, pressCtx){
     if(this.state!=='playing') return;
-    const win=this.win, jt=pressCtx-this.startCtx-this.calibA();
-    this.totalKeys++;
+    const jt=pressCtx-this.startCtx-this.calibA();
     if(this.activeRun){
+      this.totalKeys++;
       const run=this.activeRun, expected=run.word[this.caret];
       const ok = this.chart.diff.mixedCase ? ch===expected : ch===expected.toLowerCase();
       if(ok) this._advance(run,false); else this._wrong(run,ch);
@@ -2091,28 +2531,42 @@ const Game = {
     let cand=null;
     for(let i=this.runPtr;i<Math.min(this.runPtr+4,this.runs.length);i++){
       const r=this.runs[i]; if(r.done) continue;
+      const w=this.winOf(r);
       const first=this.chart.diff.mixedCase? r.word[0] : r.word[0].toLowerCase();
       if(first!==ch) continue;
-      if(r.rt > jt+win.good+0.06) break;   // 60ms early buffer, then it's just early
-      if(jt-r.rt > win.good) continue;     // window gone; the deadline will grace it
-      cand=r; break;                        // runs are time-sorted: first match is nearest the line
+      if(r.rt > jt+w.good+0.06) break;     // 60ms early buffer, then it's just early
+      if(jt-r.rt > w.good) continue;       // window gone; hard commitment will miss it
+      cand=r; break;                        // time-sorted: first match is nearest the line
     }
     if(cand){
-      let off=jt-cand.rt; if(off<-win.good) off=-win.good;   // buffered press, forgiven
+      this.totalKeys++;
+      const w=this.winOf(cand);
+      let off=jt-cand.rt; if(off<-w.good) off=-w.good;   // buffered press, forgiven
       this._lock(cand,off);
-    } else {
-      this._overhit(jt,ch);
+      return;
     }
+    // too early is not wrong: correct first letter of a QUEUED run flickers,
+    // costs nothing, and the press is not consumed
+    for(let i=this.runPtr;i<Math.min(this.runPtr+4,this.runs.length);i++){
+      const r=this.runs[i]; if(r.done) continue;
+      const first=this.chart.diff.mixedCase? r.word[0] : r.word[0].toLowerCase();
+      if(first===ch && r.rt > jt+this.winOf(r).good+0.06){ r.flickerT=performance.now(); return; }
+    }
+    this.totalKeys++;
+    this._overhit(jt,ch);
   },
 
   _lock(run, off){
     this.activeRun=run; this.caret=0; run.errors=0; run.locked=true;
-    const win=this.win, a=Math.abs(off);
+    const win=this.winOf(run), a=Math.abs(off);
     const j = a<=win.perfect?'perfect': a<=win.great?'great':'good';
-    run.judge=j;
-    run.velF = j==='perfect'?1: j==='great'?0.85:0.65;
+    run.judge=j; run.bright = j==='perfect';
+    run.velF = j==='perfect'?1: j==='great'?0.78:0.52;   // accuracy must be audible
     run.base = j==='perfect'?100: j==='great'?60:25;
     this.counts[j]++; this.judgedRuns++; this.baseSum+=run.base;
+    if(j==='perfect'){ this.pStreak++; this.bestPStreak=Math.max(this.bestPStreak,this.pStreak); }
+    else this.pStreak=0;
+    run.firstKeyJt=this.judgeTime();
     this.offsets.push(off); this.firstKeyOffsets.push(off); R.addTick(off);
     R.onFirstKey(run,j);
     this._huntCheck();
@@ -2123,6 +2577,7 @@ const Game = {
     const i=this.caret, n=run.notes[i];
     if(isFirst && this.hold) this._releaseHold(false,false);   // next word takes over the dampers
     this._fire(run,n);
+    run.lastKeyJt=this.judgeTime();
     this.correctKeys++;
     this.combo++; this.maxCombo=Math.max(this.maxCombo,this.combo);
     this.mult = this.combo>=30?4: this.combo>=20?3: this.combo>=10?2:1;
@@ -2148,7 +2603,7 @@ const Game = {
     }
     if(when<now+0.002) when=now+0.002;    // NEVER schedule backward in time
     const vel=(run.velF||0.8)*clamp(n.v+0.18,0.4,1);
-    const voice=AE.melodyHit(n.p, vel, n.rd, n.hold, when);
+    const voice=AE.melodyHit(n.p, vel, n.rd, n.hold, when, run.bright);
     if(n.hold) this.hold={note:n, voice, key:run.word[run.len-1], tailRt:n.rt+n.rd};
   },
 
@@ -2178,18 +2633,40 @@ const Game = {
       this.cleanStreak++; this.bestStreak=Math.max(this.bestStreak,this.cleanStreak);
       this.score+=25*run.len; R.onClean(run);
     } else this.cleanStreak=0;
+    // word tempo bonus: fast runs should feel like fast runs
+    if(run.len>=3 && run.firstKeyJt!=null && run.lastKeyJt!=null){
+      const ideal=run.notes[run.len-1].rt-run.notes[0].rt;
+      if(ideal>0.08){
+        const ratio=(run.lastKeyJt-run.firstKeyJt)/ideal;
+        if(ratio>=0.75&&ratio<=1.25){ this.score+=40*run.len; R.onTempo(run,true); }
+        else if(ratio>=0.5&&ratio<=1.75){ this.score+=15*run.len; }
+      }
+    }
     this.activeRun=null; this.caret=0;
     while(this.runPtr<this.runs.length && this.runs[this.runPtr].done) this.runPtr++;
   },
 
+  // an unstarted run whose window closed: a real MISS. It falls past, dead.
+  _missRun(run, jt){
+    run.done=true; run.judged='miss';
+    this.counts.miss++; this.judgedRuns++;   // base 0
+    this.pStreak=0;
+    this._breakCombo();
+    if(run.len===1) AE.missNote(run.notes[0].p, Math.min(run.notes[0].rd,1));
+    else {  // an ignored word still plays as a soft ornament, no hole in the song
+      const now=AE.now(), gap=Math.max(0.004,Math.min(0.03,0.09/run.len));
+      run.notes.forEach((n,k)=>AE.melodyHit(n.p, 0.5*clamp(n.v+0.18,0.4,1), n.rd, false, now+0.002+k*gap));
+    }
+    this.missGraceUntil=jt+0.2;
+    R.onMissRun(run);
+  },
+
+  // a STARTED word that ran out of time: grace cluster, combo survives
   _graceRun(run, jt){
-    // deadline passed: fire what's left as a soft ornament, keep the combo
-    run.done=true;
-    const from = run===this.activeRun? this.caret : 0;
-    const rest=run.notes.slice(from);
+    run.done=true; run.graced=true;
+    const rest=run.notes.slice(this.caret);
     const now=AE.now(), gap=Math.max(0.004,Math.min(0.03,0.09/Math.max(rest.length,1)));
     rest.forEach((n,k)=>AE.melodyHit(n.p, 0.5*clamp(n.v+0.18,0.4,1), n.rd, false, now+0.002+k*gap));
-    if(!run.locked){ this.counts.late++; this.judgedRuns++; this.baseSum+=10; }
     R.onGrace(run);
     this.missGraceUntil=jt+0.2;
     if(this.activeRun===run){ this.activeRun=null; this.caret=0; }
@@ -2304,7 +2781,8 @@ const Results = {
     $('#resTypeAcc').textContent=Game.typingAcc().toFixed(0)+'%';
     $('#resStreak').textContent=Game.bestStreak;
     const ct=Game.counts;
-    $('#resCounts').textContent=`${ct.perfect} perfect, ${ct.great} great, ${ct.good} good, ${ct.late} late`+(ct.overhit?`, ${ct.overhit} stray`:``);
+    $('#resCounts').textContent=`${ct.perfect} perfect, ${ct.great} great, ${ct.good} good, ${ct.miss} missed, ${ct.late} late`
+      +(ct.overhit?`, ${ct.overhit} stray`:``)+`. Best perfect streak ${Game.bestPStreak}.`;
     // first-keystroke timing histogram
     const cv=$('#resHisto'), c=cv.getContext('2d'); c.clearRect(0,0,cv.width,cv.height);
     const bins=new Array(23).fill(0);
@@ -2761,8 +3239,26 @@ const UI = {
 
   buildGrid(){
     const grid=$('#songGrid'); grid.innerHTML='';
-    const all=[...SONGS, ...Save.data.imported];
-    for(const song of all){
+    const SECTIONS=[['starters','Starters'],['classical','Classical'],['ragtime','Ragtime'],
+      ['shanties','Shanties & Jigs'],['game','Game Music'],['imported','Imported']];
+    for(const [sec,label] of SECTIONS){
+      const head=document.createElement('div'); head.className='sechead'; head.textContent=label;
+      grid.appendChild(head);
+      if(sec==='imported'){
+        const how=document.createElement('div'); how.className='shelfhow';
+        how.innerHTML='This shelf fills from whatever you bring: upload a MIDI file, or paste a '
+          +'Virtual Piano sheet in <b>Import</b>. A sheet looks like '
+          +'<code>t y u [8u] o | p o u y</code>: letters are notes, capitals are sharps, '
+          +'<code>[ ]</code> is a chord. You can also type a melody in by ear the same way.';
+        grid.appendChild(how);
+        for(const song of Save.data.imported) this._card(grid,song);
+      } else {
+        for(const song of SONGS.filter(s=>(s.section||'starters')===sec)) this._card(grid,song);
+      }
+    }
+  },
+  _card(grid,song){
+    {
       const toSec=beatMapper(song);
       const lastN=(song.melody&&song.melody.length)? song.melody[song.melody.length-1]:[0,0,60];
       const secs=toSec(lastN[0]+lastN[1]);
@@ -2853,6 +3349,7 @@ const UI = {
     $('#setMaster').value=Math.round(s.master*100);
     $('#setBacking').value=Math.round(s.backing*100);
     $('#setMiss').value=s.miss; $('#setWindows').value=s.windows;
+    $('#setMetro').value=s.metronome||'auto';
     $('#setAssist').value=s.assist; $('#setLayout').value=s.layout;
     $('#setRelaxed').checked=!!s.relaxed;
     $('#setApproachAuto').checked=!(s.approachOverride>0);
@@ -2865,6 +3362,7 @@ const UI = {
     $('#setMaster').oninput=e=>{ s.master=e.target.value/100; AE.ctx&&AE.setMaster(s.master); Save.persist(); };
     $('#setBacking').oninput=e=>{ s.backing=e.target.value/100; AE.ctx&&AE.setBacking(s.backing); Save.persist(); };
     $('#setMiss').onchange=e=>{ s.miss=e.target.value; Save.persist(); };
+    $('#setMetro').onchange=e=>{ s.metronome=e.target.value; Save.persist(); };
     $('#setWindows').onchange=e=>{ s.windows=e.target.value; Save.persist(); };
     $('#setAssist').onchange=e=>{ s.assist=e.target.value; Save.persist(); };
     $('#setLayout').onchange=e=>{ s.layout=e.target.value; Save.persist(); if(R.chart) R.kbRows=LayoutMap.rows(); };
