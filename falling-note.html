@@ -1442,7 +1442,7 @@ const LAYOUTS = {
   azerty:  ['azertyuiop','qsdfghjklm','wxcvbn'],
   qwertz:  ['qwertzuiop','asdfghjkl','yxcvbnm'],
   dvorak:  ['pyfgcrl','aoeuidhtns','qjkxbmwvz'],
-  colemak: ['qwfpgjluy','arstdneio','zxcvbkm'],
+  colemak: ['qwfpgjluy','arstdhneio','zxcvbkm'],
 };
 
 /* seeded RNG: stable within a session, varies across sessions */
@@ -1808,6 +1808,7 @@ const R = {
     this.partCap = REDUCED? 150 : 300;
     this.filterOK = typeof this.hw.filter === 'string';
     this.kbRows = LayoutMap.rows();
+    this.hitFlash={};
     this.resize();
     this.hw.fillStyle='#0A0B0F'; this.hw.fillRect(0,0,this.W,this.H);
   },
@@ -1825,9 +1826,26 @@ const R = {
     this.glow=this.glowCv.getContext('2d'); this.glowScale=1/gs;
     this.kbH=clamp(this.H*0.15,96,124); this.kbY=this.H-this.kbH;
     this.ribbonY=this.kbY-this.ribbonH-6; this.hitY=this.ribbonY-46;
+    this._buildKbMap();
   },
 
-  xOf(idx){ return this.W/2 + Math.sin(idx*Math.PI/2)*0.08*this.W; },
+  // every run falls in the COLUMN of its first letter's key: eye and finger
+  // converge on the same spot, and the letter lands on the key that plays it
+  _buildKbMap(){
+    const rows=this.kbRows||LAYOUTS.qwerty;
+    const kw=Math.min(46,this.W*0.8/10.5), kh=(this.kbH-30)/3, y0=this.kbY+6;
+    this.kbMap={}; this._kbGeom={kw,kh,y0};
+    rows.forEach((row,r)=>{
+      const rowW=row.length*(kw+3)-3;
+      let x=(this.W-rowW)/2 + (r===1?kw*0.18:r===2?kw*0.5:0);
+      for(const ch of row){ this.kbMap[ch]={x:x+kw/2, y:y0+r*(kh+4), row:r}; x+=kw+3; }
+    });
+  },
+  runX(run){
+    const first=((run.word&&run.word[0])||'f').toLowerCase();
+    const k=this.kbMap&&this.kbMap[first];
+    return k? k.x : this.W/2;
+  },
   yAt(d){ return this.hitY-d*(this.hitY-this.spawnY); },
   pitchX(p){
     const ch=this.chart, lo=ch.minP-2, hi=ch.maxP+2;
@@ -1842,7 +1860,7 @@ const R = {
 
   /* -------- events from the Game -------- */
   onFirstKey(run, judgement){
-    const x=run._x??this.xOf(run.idx);
+    const x=run._x??this.runX(run);
     this.rings.push({x,t0:performance.now(),color:'#FBBF24',perfect:judgement==='perfect'});
     if(judgement==='perfect') this.bandFlashT=performance.now();
     this.popup(x, judgement.toUpperCase(),
@@ -1852,19 +1870,19 @@ const R = {
   onWrong(run, ch){ run.shakeT=performance.now(); this.wrongFlash[ch]=performance.now(); },
   onOverhit(){ this.popup(this.W/2,'OOPS','rgba(251,113,133,.6)'); },
   onGrace(run){
-    const x=run._x??this.xOf(run.idx);
+    const x=run._x??this.runX(run);
     this.popup(x,'LATE','rgba(150,155,170,.8)');
     this.spawnParts('miss',x,this.hitY,[120,124,138]);
   },
   onMissRun(run){
-    const x=run._x??this.xOf(run.idx);
+    const x=run._x??this.runX(run);
     this.missSegs.push({x, w:run._w||70, t0:performance.now()});
     this.popup(x,'MISS','#FB7185');
     this.spawnParts('miss',x,this.hitY,[120,124,138]);
   },
-  onTempo(run){ this.popup(run._x??this.xOf(run.idx),'IN TEMPO','#FBBF24'); },
+  onTempo(run){ this.popup(run._x??this.runX(run),'IN TEMPO','#FBBF24'); },
   onClean(run, txt){
-    const x=run? (run._x??this.xOf(run.idx)) : this.W/2;
+    const x=run? (run._x??this.runX(run)) : this.W/2;
     this.popup(x, txt||'CLEAN','#FFFFFF');
   },
   addTick(off){
@@ -1873,7 +1891,9 @@ const R = {
   },
   popup(x,text,color){
     if(this.popups.length>=8) this.popups.shift();
-    this.popups.push({x,text,color,t0:performance.now()});
+    // letters share columns now: stack near-simultaneous popups vertically
+    const near=this.popups.filter(p=>Math.abs(p.x-x)<50 && performance.now()-p.t0<350).length;
+    this.popups.push({x,text,color,t0:performance.now(),yo:near*20});
   },
   charDown(ch){ this.downChars.add(ch); },
   charUp(ch){ this.downChars.delete(ch); },
@@ -1884,16 +1904,18 @@ const R = {
     this.bloomDropUntil=performance.now()+400;
   },
 
-  // the signature: the typed letter detaches and dives to the hit line
+  // the signature: the typed letter detaches, dives to the hit line, and its
+  // key on the keyboard lights up in the same colour. The letter lands home.
   letterLaunch(run, i){
     const lay=run._layout;
-    const x = lay? lay.xs[i] : (run._x??this.xOf(run.idx));
+    const x = lay? lay.xs[i] : (run._x??this.runX(run));
     const y = lay? lay.y : this.yAt(0.3);
     const size = lay? lay.size : 40;
     const n=run.notes[i];
+    const rgb=this.letterRGB(run.idx, run.word[i]);
+    this.hitFlash[run.word[i].toLowerCase()]={t:performance.now(), rgb};
     this.launches.push({
-      ch:run.word[i], x, y0:y, size,
-      rgb:this.letterRGB(run.idx, run.word[i]),
+      ch:run.word[i], x, y0:y, size, rgb,
       t0:performance.now(), p:n.p, dur:Math.max(n.rd,0.3),
     });
   },
@@ -1948,15 +1970,6 @@ const R = {
 
     g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,this.glowCv.width,this.glowCv.height);
     g.setTransform(this.glowScale,0,0,this.glowScale,0,0);
-
-    // two soft light edges bound the word stream, converging for depth
-    hw.strokeStyle='rgba(255,255,255,0.05)'; hw.lineWidth=1.5;
-    for(const s of [-1,1]){
-      hw.beginPath();
-      hw.moveTo(this.W/2+s*this.W*0.30,this.hitY);
-      hw.lineTo(this.W/2+s*this.W*0.17,this.spawnY);
-      hw.stroke();
-    }
 
     // THE HIT ZONE: a band whose height IS the Good window projected into screen
     // space, so it resizes with approach time and strictness automatically.
@@ -2051,8 +2064,7 @@ const R = {
       if(locked && run!==locked && !dead) alpha*=0.45;
       if(run.flickerT && now-run.flickerT<160) alpha=Math.min(alpha*1.8+0.25,1);  // "not yet"
       if(alpha<=0.01) continue;
-      let x=run._x=this.xOf(i);
-      if(run.shakeT && now-run.shakeT<90) x+=Math.sin((now-run.shakeT)/6)*3;
+      let shake=(run.shakeT && now-run.shakeT<90)? Math.sin((now-run.shakeT)/6)*3 : 0;
 
       hw.save();
       hw.font=`600 ${size}px -apple-system,system-ui,sans-serif`;
@@ -2060,7 +2072,12 @@ const R = {
       const widths=[...disp2].map(ch=>hw.measureText(ch).width);
       const tracking=size*0.04;
       const total=widths.reduce((a,b)=>a+b,0)+tracking*(disp2.length-1);
-      let lx=x-total/2;
+      // anchor the FIRST letter over its own key; the word extends rightward
+      let lx=this.runX(run)-widths[0]/2;
+      lx=clamp(lx, 8, this.W-8-total);
+      const x=run._x=lx+widths[0]/2;      // the finger column: guides and effects aim here
+      run._cx=lx+total/2;
+      lx+=shake;
       const isActive=run===locked;
       const showCaret=isActive || (typable && !locked && run===runs[Game.runPtr]);
       const xs=[]; const caret=isActive? Game.caret : 0;
@@ -2084,32 +2101,38 @@ const R = {
       }
       run._layout={xs, y:y-size*0.35, size};
       run._w=total;
-      if(typable) spans.push({x, w:total});
+      if(typable) spans.push({x:run._cx, w:total});
       if(!focusRun && typable) focusRun=run;
       if(showCaret){
         const cx = caret<xs.length? xs[caret]-widths[Math.min(caret,widths.length-1)]/2-tracking/2 : lx;
         hw.fillStyle=`rgba(255,255,255,${0.85*alpha})`;
         hw.fillRect(cx-1,y-size*0.85,2,size*0.95);
         hw.fillStyle=`rgba(255,255,255,${0.7*alpha})`;
-        hw.fillRect(x-total/2,y+size*0.18,total*clamp(caret/run.len,0,1),2);
+        hw.fillRect(run._cx-total/2,y+size*0.18,total*clamp(caret/run.len,0,1),2);
         hw.fillStyle='rgba(255,255,255,0.12)';
-        hw.fillRect(x-total/2,y+size*0.18,total,1);
+        hw.fillRect(run._cx-total/2,y+size*0.18,total,1);
       }
       if(!dead){
         g.globalAlpha=alpha*(1-dc)*(1-dc)*0.5;
         g.font=`600 ${size}px -apple-system,system-ui,sans-serif`;
         g.fillStyle=rgbCss(...this.letterRGB(i,run.word[0]),0.8);
-        g.fillText(run.word,x-total/2,y);
+        g.fillText(run.word,run._cx-total/2,y);
         g.globalAlpha=1;
       }
       hw.restore();
     }
     this.brightSpans=spans;
-    // landing marker: a faint guide from the focus word down to the perfect line
+    // landing guide: one faint column from the focus word, through the perfect
+    // line, down to the key that plays it. Eye, line, finger: one place.
     const fr=locked||focusRun;
-    if(fr && !fr.done && fr._x!=null && fr._layout && fr._layout.y<this.hitY-10){
-      hw.strokeStyle='rgba(255,255,255,0.15)'; hw.lineWidth=1;
-      hw.beginPath(); hw.moveTo(fr._x,fr._layout.y+fr._layout.size*0.5); hw.lineTo(fr._x,this.hitY-3); hw.stroke();
+    if(fr && !fr.done && fr._x!=null && fr._layout){
+      hw.lineWidth=1;
+      if(fr._layout.y<this.hitY-10){
+        hw.strokeStyle='rgba(255,255,255,0.15)';
+        hw.beginPath(); hw.moveTo(fr._x,fr._layout.y+fr._layout.size*0.5); hw.lineTo(fr._x,this.hitY-3); hw.stroke();
+      }
+      hw.strokeStyle='rgba(255,255,255,0.08)';
+      hw.beginPath(); hw.moveTo(fr._x,this.hitY+4); hw.lineTo(fr._x,this.ribbonY-2); hw.stroke();
     }
   },
 
@@ -2249,7 +2272,7 @@ const R = {
     this.popups=this.popups.filter(p=>{
       const age=now-p.t0; if(age>500) return false;
       const u=age/500, sc=age<120? lerp(1.4,1,age/120):1;
-      const y=this.hitY-40-30*easeOut(u);
+      const y=this.hitY-40-(p.yo||0)-30*easeOut(u);
       c.save(); c.globalAlpha=1-u; c.translate(p.x,y); c.scale(sc,sc);
       c.fillStyle=p.color; c.font='800 17px -apple-system,system-ui,sans-serif';
       c.fillText(p.text,0,0); c.restore();
@@ -2287,49 +2310,58 @@ const R = {
   },
 
   _drawQwerty(c,now){
-    const rows=this.kbRows||LAYOUTS.qwerty;
-    const kw=Math.min(46,this.W*0.8/10.5), kh=(this.kbH-30)/3;
-    const y0=this.kbY+6;
-    // what does the player need next?
-    let next=null, after=null, nextColor=[251,191,36];
+    this._buildKbMap();   // 26 entries, cheap; keeps painted keys and fall columns in lockstep
+    const {kw,kh,y0}=this._kbGeom;
+    // the keyboard shows the whole remaining path of the active word:
+    // next letter bright, the one after at 40%, the rest as a faint trail
+    const need={}; let needColor=[251,191,36];
     const run=Game.activeRun;
     if(run){
-      next=(run.word[Game.caret]||'').toLowerCase();
-      after=(run.word[Game.caret+1]||'').toLowerCase();
-      nextColor=this.letterRGB(run.idx,next||'a');
+      for(let k=Game.caret;k<run.len;k++){
+        const ch=run.word[k].toLowerCase();
+        const lvl = k===Game.caret? 1 : k===Game.caret+1? 0.4 : 0.14;
+        if(need[ch]==null||need[ch]<lvl) need[ch]=lvl;
+      }
+      needColor=this.letterRGB(run.idx, run.word[Game.caret]||'a');
     } else {
       const r=Game.runs[Game.runPtr];
-      if(r && !r.done){ next=r.word[0].toLowerCase(); after=(r.word[1]||'').toLowerCase();
-        nextColor=this.letterRGB(r.idx??Game.runPtr,next); }
+      if(r && !r.done){
+        need[r.word[0].toLowerCase()]=1;
+        if(r.word[1]) need[r.word[1].toLowerCase()]=0.4;
+        needColor=this.letterRGB(r.idx??Game.runPtr, r.word[0]);
+      }
     }
+    const rows=this.kbRows||LAYOUTS.qwerty;
     rows.forEach((row,r)=>{
-      const rowW=row.length*(kw+3)-3;
-      let x=(this.W-rowW)/2 + (r===1?kw*0.18:r===2?kw*0.5:0);
-      const y=y0+r*(kh+4);
       for(const ch of row){
+        const k=this.kbMap[ch]; if(!k) continue;
+        const x=k.x-kw/2, y=k.y;
         const down=this.downChars.has(ch);
         const wrong=this.wrongFlash[ch] && now-this.wrongFlash[ch]<120;
+        const hf=this.hitFlash[ch];
+        const hit=(hf && now-hf.t<300)? 1-(now-hf.t)/300 : 0;
         const dy=down?3:0;
         c.fillStyle = wrong? 'rgba(251,113,133,0.75)' : down? '#2A2F42' : '#171B28';
         c.fillRect(x,y+dy,kw,kh-dy);
+        if(hit>0){ c.fillStyle=rgbCss(...hf.rgb,0.45*hit); c.fillRect(x,y+dy,kw,kh-dy); }
         c.strokeStyle='rgba(255,255,255,0.08)'; c.strokeRect(x+0.5,y+dy+0.5,kw-1,kh-dy-1);
-        if(ch===next){
+        const lvl=need[ch];
+        if(lvl===1){
           const pu=0.5+0.5*Math.sin(now/110);
-          c.fillStyle=rgbCss(...nextColor,0.25+0.35*pu);
+          c.fillStyle=rgbCss(...needColor,0.25+0.35*pu);
           c.fillRect(x,y+dy,kw,kh-dy);
-          c.strokeStyle=rgbCss(...nextColor,0.9); c.strokeRect(x+0.5,y+dy+0.5,kw-1,kh-dy-1);
-        } else if(ch===after){
-          c.fillStyle=rgbCss(...nextColor,0.14);
+          c.strokeStyle=rgbCss(...needColor,0.9); c.strokeRect(x+0.5,y+dy+0.5,kw-1,kh-dy-1);
+        } else if(lvl){
+          c.fillStyle=rgbCss(...needColor,0.14*lvl/0.4);
           c.fillRect(x,y+dy,kw,kh-dy);
         }
-        c.fillStyle = ch===next? '#FFFFFF' : 'rgba(200,205,220,0.75)';
+        c.fillStyle = lvl===1? '#FFFFFF' : 'rgba(200,205,220,0.75)';
         c.font='600 13px -apple-system,system-ui,sans-serif'; c.textAlign='center';
-        c.fillText(ch, x+kw/2, y+dy+kh/2+4);
+        c.fillText(ch, k.x, y+dy+kh/2+4);
         if(r===1 && (ch===row[3]||ch===row[6])){   // home-row nubs
           c.fillStyle='rgba(255,255,255,0.35)';
-          c.fillRect(x+kw/2-3,y+dy+kh-5,6,2);
+          c.fillRect(k.x-3,y+dy+kh-5,6,2);
         }
-        x+=kw+3;
       }
     });
     // slim spacebar, cosmetic
@@ -3365,7 +3397,8 @@ const UI = {
     $('#setMetro').onchange=e=>{ s.metronome=e.target.value; Save.persist(); };
     $('#setWindows').onchange=e=>{ s.windows=e.target.value; Save.persist(); };
     $('#setAssist').onchange=e=>{ s.assist=e.target.value; Save.persist(); };
-    $('#setLayout').onchange=e=>{ s.layout=e.target.value; Save.persist(); if(R.chart) R.kbRows=LayoutMap.rows(); };
+    $('#setLayout').onchange=e=>{ s.layout=e.target.value; Save.persist();
+      if(R.chart){ R.kbRows=LayoutMap.rows(); R._buildKbMap(); } };
     $('#setRelaxed').onchange=e=>{ s.relaxed=e.target.checked; Save.persist(); };
     $('#setApproachAuto').onchange=e=>{
       s.approachOverride=e.target.checked? 0 : $('#setApproach').value/10;
