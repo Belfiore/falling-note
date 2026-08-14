@@ -1,0 +1,3518 @@
+<!DOCTYPE html>
+<!--
+Most people cannot play piano. Almost everyone can type. Typing is already a
+rhythmic, fluent, ten-finger motor skill that people are unconsciously good at.
+
+If every keystroke produces a musically correct note, the player's existing typing
+fluency BECOMES musical fluency. They are not learning an instrument. They are
+using a skill they already have and hearing it come out as piano.
+
+When a design decision is ambiguous, choose the option that makes a competent typist
+with zero musical training sound good.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Falling Note</title>
+<style>
+:root{
+  --bg:#0A0B0F; --bg2:#12141C; --panel:#12141C; --panel2:#181B26;
+  --line:rgba(255,255,255,.08); --text:#E8EAF2; --dim:#9AA1B5; --faint:#5A6072;
+  --accent:#FBBF24; --teal:#2DD4BF; --coral:#FB7185; --violet:#A78BFA; --sky:#38BDF8; --lime:#A3E635;
+  --focus:#38BDF8;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  background:var(--bg); color:var(--text); overflow:hidden;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+#bgGrad{position:fixed;inset:0;background:radial-gradient(ellipse 80% 60% at 50% 38%,var(--bg2) 0%,var(--bg) 70%);z-index:0}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+:focus{outline:none}
+:focus-visible,.focused{outline:2px solid var(--focus);outline-offset:2px;border-radius:10px}
+::selection{background:rgba(251,191,36,.3)}
+input,textarea,select{
+  font:inherit;color:var(--text);background:#0D0F16;border:1px solid var(--line);
+  border-radius:8px;padding:8px 10px;
+}
+input:focus-visible,textarea:focus-visible,select:focus-visible{border-color:var(--focus);outline:none}
+kbd{
+  display:inline-block;min-width:1.6em;text-align:center;padding:2px 6px;border-radius:6px;
+  background:#1C2030;border:1px solid var(--line);border-bottom-width:2px;
+  font-size:.85em;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--dim);
+}
+/* ---------- screens ---------- */
+#screens{position:relative;z-index:1;height:100%}
+.screen{display:none;height:100%;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;overflow:auto}
+.screen.active{display:flex}
+.screen.top{justify-content:flex-start;padding-top:34px}
+h1.logo{
+  font-size:clamp(40px,7vw,72px);font-weight:800;letter-spacing:-.02em;
+  background:linear-gradient(120deg,#FDE68A,#FBBF24 45%,#B45309);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.overline{letter-spacing:.34em;text-transform:uppercase;font-size:12px;color:var(--faint)}
+.tagline{color:var(--dim);font-size:15px}
+.hint{color:var(--faint);font-size:13px}
+.btn{
+  padding:10px 18px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);
+  color:var(--text);font-size:15px;transition:background .15s,transform .1s;
+}
+.btn:hover{background:#20243244}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--accent);color:#1A1405;font-weight:700;border-color:transparent}
+.btn.primary:hover{background:#FCD34D}
+.btn.big{padding:16px 56px;font-size:20px;border-radius:14px}
+.btn.danger{color:var(--coral);border-color:rgba(251,113,133,.3)}
+.btn.ghost{background:none;border-color:transparent;color:var(--dim)}
+.btn.ghost:hover{color:var(--text)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:center}
+.spread{display:flex;width:100%;max-width:980px;align-items:center;justify-content:space-between;gap:10px}
+/* ---------- song select ---------- */
+#songGrid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;
+  width:100%;max-width:980px;
+}
+.sechead{
+  grid-column:1/-1;margin-top:10px;color:var(--dim);font-size:13px;font-weight:600;
+  letter-spacing:.14em;text-transform:uppercase;border-bottom:1px solid var(--line);padding-bottom:6px;
+}
+.shelfhow{grid-column:1/-1;color:var(--dim);font-size:13px;line-height:1.6;background:var(--panel);
+  border:1px solid var(--line);border-radius:12px;padding:12px 16px}
+.shelfhow code{background:#1C2030;padding:1px 6px;border-radius:6px}
+.card{
+  text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:14px;
+  padding:14px 16px;display:flex;flex-direction:column;gap:6px;transition:border-color .15s,background .15s;
+  position:relative;
+}
+.card:hover,.card:focus-visible{border-color:rgba(251,191,36,.5);background:var(--panel2)}
+.card .t{font-weight:650;font-size:16px}
+.card .c{color:var(--dim);font-size:13px}
+.card .m{color:var(--faint);font-size:12px;display:flex;gap:10px}
+.card .grade{
+  position:absolute;top:12px;right:14px;font-weight:800;font-size:20px;color:var(--accent);
+}
+.card canvas{width:100%;height:22px;margin-top:2px}
+.card .del{position:absolute;bottom:10px;right:10px;color:var(--faint);font-size:12px;padding:4px 8px}
+.card .del:hover{color:var(--coral)}
+/* ---------- panels / forms ---------- */
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;width:100%;max-width:760px}
+.panel h3{font-size:15px;margin-bottom:10px;color:var(--dim);font-weight:600;letter-spacing:.02em}
+.frow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.04)}
+.frow:last-child{border-bottom:none}
+.frow label{color:var(--text);font-size:14px}
+.frow .sub{display:block;color:var(--faint);font-size:12px;margin-top:2px}
+.frow input[type=range]{width:190px;accent-color:var(--accent)}
+.bindbtn{min-width:52px;padding:6px 10px;border-radius:8px;background:#1C2030;border:1px solid var(--line);font-family:ui-monospace,Menlo,monospace;font-size:13px}
+.bindbtn.listening{border-color:var(--accent);color:var(--accent)}
+.tabs{display:flex;gap:6px;margin-bottom:6px}
+.tabs button{padding:8px 16px;border-radius:10px 10px 0 0;color:var(--dim);border-bottom:2px solid transparent}
+.tabs button[aria-selected=true]{color:var(--text);border-bottom-color:var(--accent)}
+textarea#vpText{width:100%;min-height:150px;font-family:ui-monospace,Menlo,monospace;font-size:13px;resize:vertical}
+.errbox{
+  display:none;background:rgba(251,113,133,.08);border:1px solid rgba(251,113,133,.35);border-radius:10px;
+  padding:10px 12px;font-family:ui-monospace,Menlo,monospace;font-size:12px;white-space:pre;color:var(--text);overflow-x:auto;
+}
+.trackrow{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);margin-bottom:8px;background:var(--panel2)}
+.trackrow .score{color:var(--faint);font-size:12px;margin-left:auto}
+.helpbody{color:var(--dim);font-size:14px;line-height:1.6;max-width:640px}
+.helpbody code{background:#1C2030;padding:1px 6px;border-radius:6px;font-size:.9em}
+.helpbody h4{color:var(--text);margin:14px 0 4px}
+/* ---------- calibration ---------- */
+#calibPulse{
+  width:120px;height:120px;border-radius:50%;background:var(--accent);opacity:.14;
+  transition:none;margin:10px 0;
+}
+#calibBig{font-size:34px;font-weight:700;min-height:44px}
+/* ---------- results ---------- */
+#resGrade{font-size:110px;font-weight:850;line-height:1;color:var(--accent)}
+.stats{display:flex;gap:26px;color:var(--dim);font-size:14px}
+.stats b{display:block;color:var(--text);font-size:22px;font-weight:700}
+#resHisto{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+/* ---------- game ---------- */
+#game{position:fixed;inset:0;z-index:2;background:var(--bg)}
+#game.shake{animation:shake .12s linear}
+@keyframes shake{25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
+#game canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#cvHw{z-index:1}#cvHud{z-index:3}
+#vignette{
+  position:absolute;inset:0;z-index:2;pointer-events:none;opacity:0;
+  box-shadow:inset 0 0 190px 30px rgba(251,191,36,.55);transition:opacity .3s;
+}
+#dimmer{position:absolute;inset:0;z-index:4;pointer-events:none;background:#000;opacity:0;transition:opacity .08s}
+/* ---------- overlays ---------- */
+.overlay{
+  position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;
+  background:rgba(5,6,9,.72);backdrop-filter:blur(6px);
+}
+.overlay[hidden]{display:none}
+.sheet{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:26px 30px;min-width:300px;max-width:520px;display:flex;flex-direction:column;gap:14px;max-height:86vh;overflow:auto}
+.sheet h2{font-size:20px}
+.diffbtn{display:flex;justify-content:space-between;gap:20px;padding:12px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);width:100%}
+.diffbtn:hover,.diffbtn:focus-visible{border-color:rgba(251,191,36,.5)}
+.diffbtn .meta{color:var(--faint);font-size:13px}
+/* ---------- toasts ---------- */
+#toasts{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:99;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+.toast{
+  background:#1C2030;border:1px solid var(--line);border-radius:10px;padding:10px 18px;font-size:14px;
+  box-shadow:0 6px 24px rgba(0,0,0,.5);animation:toastin .25s ease-out;
+}
+@keyframes toastin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+/* ---------- shortcuts ---------- */
+#shortcuts table{border-collapse:collapse}
+#shortcuts td{padding:5px 14px;font-size:14px;color:var(--dim)}
+#shortcuts td:first-child{text-align:right}
+@media (prefers-reduced-motion:reduce){
+  #game.shake{animation:none}
+  .toast{animation:none}
+}
+</style>
+</head>
+<body>
+<div id="bgGrad"></div>
+<main id="screens">
+
+<section class="screen active" id="scr-splash">
+  <div class="overline">A piano you type</div>
+  <h1 class="logo">Falling Note</h1>
+  <p class="tagline">Words fall. You type them. Every keystroke comes out as piano.</p>
+  <button id="btnPlay" class="btn primary big">Play</button>
+  <div class="row">
+    <button id="btnFreeplay" class="btn">Freeplay piano</button>
+    <button id="btnImport" class="btn">Import songs</button>
+    <button id="btnSettings" class="btn">Settings</button>
+    <button id="btnHelp" class="btn" aria-label="Keyboard shortcuts">?</button>
+  </div>
+  <p class="hint">Runs entirely in this file. Offline, no accounts, nothing phones home.</p>
+</section>
+
+<section class="screen top" id="scr-select">
+  <div class="spread">
+    <h2>Pick a song</h2>
+    <div class="row">
+      <button id="btnSelImport" class="btn">Import</button>
+      <button id="btnSelFreeplay" class="btn">Freeplay</button>
+      <button id="btnSelSettings" class="btn">Settings</button>
+      <button id="btnSelBack" class="btn ghost">Back</button>
+    </div>
+  </div>
+  <div id="songGrid"></div>
+  <p class="hint">Arrows move, Enter picks, Esc backs out. Hover or focus a card to hear it.</p>
+</section>
+
+<section class="screen" id="scr-type">
+  <h2>Let's find your speed</h2>
+  <p class="tagline" style="max-width:540px;text-align:center">
+    Type the passage below. Thirty seconds, no pressure; this just picks a starting
+    difficulty that fits your fingers.
+  </p>
+  <div id="ttText" class="panel" style="font-size:19px;line-height:1.8;max-width:640px;font-family:ui-monospace,Menlo,monospace"></div>
+  <p id="ttStats" class="hint">Start typing when ready.</p>
+  <button id="btnTtSkip" class="btn ghost">Skip, I'll pick myself</button>
+</section>
+
+<section class="screen" id="scr-calib">
+  <h2>Latency calibration</h2>
+  <p id="calibText" class="tagline" style="max-width:520px;text-align:center">
+    Cheap keyboards and Bluetooth headphones add delay. A few taps and the game absorbs it.
+    Tap <kbd>Space</kbd> on every click you hear.
+  </p>
+  <div id="calibPulse"></div>
+  <div id="calibBig"></div>
+  <p id="calibProgress" class="hint"></p>
+  <div class="row">
+    <button id="btnCalibStart" class="btn primary">Start</button>
+    <button id="btnCalibSkip" class="btn ghost">Skip, use the estimate</button>
+  </div>
+</section>
+
+<section class="screen top" id="scr-import">
+  <div class="spread">
+    <h2>Import songs</h2>
+    <button id="btnImpBack" class="btn ghost">Back</button>
+  </div>
+  <div class="panel">
+    <div class="tabs" role="tablist">
+      <button id="impTabVP" role="tab" aria-selected="true">Virtual Piano paste</button>
+      <button id="impTabMidi" role="tab" aria-selected="false">MIDI file</button>
+      <button id="impTabHelp" role="tab" aria-selected="false">Where do I find songs?</button>
+    </div>
+    <div id="impPanelVP">
+      <div class="frow"><label for="vpTitle">Title</label><input id="vpTitle" placeholder="My song"></div>
+      <div class="frow"><label for="vpBpm">Tempo (BPM)</label><input id="vpBpm" type="number" value="100" min="30" max="300" style="width:90px"></div>
+      <div class="frow"><label for="vpUnit">One character lasts</label>
+        <select id="vpUnit"><option value="0.25">a sixteenth</option><option value="0.5" selected>an eighth</option><option value="1">a quarter</option></select></div>
+      <div class="frow"><label for="vpOct">Octave shift</label>
+        <select id="vpOct"><option value="-2">-2</option><option value="-1">-1</option><option value="0" selected>0</option><option value="1">+1</option><option value="2">+2</option></select></div>
+      <textarea id="vpText" spellcheck="false" placeholder="Paste a Virtual Piano sheet, e.g.  t y u [8u] o | p o u y"></textarea>
+      <pre id="vpErr" class="errbox"></pre>
+      <div class="frow"><span id="vpInfo" class="hint"></span>
+        <span class="row">
+          <button id="btnVpPreview" class="btn">Play preview</button>
+          <button id="btnVpStop" class="btn ghost">Stop</button>
+          <button id="btnVpImport" class="btn primary">Import</button>
+        </span></div>
+    </div>
+    <div id="impPanelMidi" style="display:none">
+      <div class="frow"><label>MIDI file (.mid)<span class="sub">Format 0 and 1. The likely melody track is picked for you, audition and override below.</span></label>
+        <input id="midiFile" type="file" accept=".mid,.midi"></div>
+      <p id="midiMeta" class="hint"></p>
+      <div id="midiTracks"></div>
+      <div class="row" style="justify-content:flex-end"><button id="btnMidiImport" class="btn primary" disabled>Import</button></div>
+    </div>
+    <div id="impPanelHelp" style="display:none">
+      <div class="helpbody">
+        <h4>MIDI files</h4>
+        <p>Search the web for a song name plus "midi". Classical archives, game music sites and forum posts are full of them. Download the .mid and drop it in the MIDI tab.</p>
+        <h4>Virtual Piano sheets</h4>
+        <p>Huge communities transcribe songs as letter sheets. Search a song name plus "virtual piano sheet". They look like this, and you can paste one straight in:</p>
+        <p><code>t t u o | u y t y u | 8 8 9 0 | [t8] r e</code></p>
+        <p>Lowercase letters are notes, capitals are sharps, <code>[ ]</code> groups a chord, spaces are gaps, <code>|</code> is just a bar line. Set the tempo, hit preview, adjust, import.</p>
+        <h4>By ear</h4>
+        <p>Type into the Virtual Piano tab directly: rows <code>1..0</code>, <code>q..p</code>, <code>a..l</code>, <code>z..m</code> run up the white keys from low C. The live preview updates as you type.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="screen top" id="scr-settings">
+  <div class="spread">
+    <h2>Settings</h2>
+    <button id="btnSetBack" class="btn ghost">Back</button>
+  </div>
+  <div class="panel">
+    <h3>Sound</h3>
+    <div class="frow"><label for="setMaster">Master volume</label><input id="setMaster" type="range" min="0" max="100" value="90"></div>
+    <div class="frow"><label for="setBacking">Backing volume</label><input id="setBacking" type="range" min="0" max="100" value="80"></div>
+    <div class="frow"><label for="setMiss">On a miss<span class="sub">How a flubbed note sounds</span></label>
+      <select id="setMiss"><option value="muted" selected>Muted thud (default)</option><option value="silence">Silence</option><option value="assist">Play it anyway</option></select></div>
+    <div class="frow"><label for="setMetro">Metronome<span class="sub">A tick on every beat; the hit zone pulses with it</span></label>
+      <select id="setMetro"><option value="auto" selected>Auto (on for Easy and Medium)</option><option value="on">Always on</option><option value="off">Off</option></select></div>
+  </div>
+  <div class="panel">
+    <h3>Timing and feel</h3>
+    <div class="frow"><label for="setAssist">Rhythm Assist<span class="sub">Snap keeps every keystroke musical</span></label>
+      <select id="setAssist"><option value="snap" selected>Snap (default)</option><option value="loose">Loose</option><option value="off">Off, full rubato</option></select></div>
+    <div class="frow"><label for="setWindows">First-key windows</label>
+      <select id="setWindows"><option value="strict">Strict</option><option value="normal" selected>Normal</option><option value="lenient">Lenient</option></select></div>
+    <div class="frow"><label for="setApproach">Word approach time<span class="sub">Seconds a word takes to fall. The biggest accessibility lever here.</span></label>
+      <span class="row"><label class="hint"><input id="setApproachAuto" type="checkbox" checked> auto</label>
+      <input id="setApproach" type="range" min="18" max="45" value="26"></span></div>
+    <div class="frow"><label for="setRelaxed">Relaxed mode<span class="sub">4.5s approach and very wide windows</span></label>
+      <input id="setRelaxed" type="checkbox"></div>
+    <div class="frow"><label>Calibration<span class="sub" id="calibReadout"></span></label><button id="btnCalibRerun" class="btn">Re-run</button></div>
+  </div>
+  <div class="panel">
+    <h3>Keyboard</h3>
+    <div class="frow"><label for="setLayout">On-screen layout<span class="sub">Letter matching works on any layout; this only changes what gets painted</span></label>
+      <select id="setLayout"><option value="auto" selected>Auto-detect</option><option value="qwerty">QWERTY</option><option value="azerty">AZERTY</option><option value="qwertz">QWERTZ</option><option value="dvorak">Dvorak</option><option value="colemak">Colemak</option></select></div>
+  </div>
+  <div class="panel">
+    <h3>Your data</h3>
+    <div class="frow"><label>Save file<span class="sub">Scores, settings, imported songs</span></label>
+      <span class="row"><button id="btnExport" class="btn">Export JSON</button>
+      <label class="btn" for="fileImportSave" style="display:inline-block">Import JSON</label>
+      <input id="fileImportSave" type="file" accept=".json" style="display:none"></span></div>
+    <div class="frow"><label>Reset everything<span class="sub">Scores, imports, calibration. Gone.</span></label><button id="btnReset" class="btn danger">Reset</button></div>
+  </div>
+</section>
+
+<section class="screen" id="scr-freeplay">
+  <div class="spread" style="max-width:900px">
+    <h2>Freeplay</h2>
+    <button id="btnFpBack" class="btn ghost">Back</button>
+  </div>
+  <canvas id="fpCanvas" width="900" height="300" style="max-width:96vw"></canvas>
+  <p class="hint">Bottom row <kbd>Z</kbd>..<kbd>M</kbd> is one octave, <kbd>Q</kbd>..<kbd>U</kbd> the next. Number and home rows are the sharps. Hold <kbd>Shift</kbd> for the sustain pedal.</p>
+</section>
+
+<section class="screen" id="scr-results">
+  <div id="resGrade">A</div>
+  <div class="stats">
+    <span>WPM<b id="resWpm" style="color:var(--accent)"></b></span>
+    <span>Accuracy<b id="resAcc"></b></span>
+    <span>Typing<b id="resTypeAcc"></b></span>
+    <span>Score<b id="resScore"></b></span>
+    <span>Combo<b id="resCombo"></b></span>
+    <span>Clean streak<b id="resStreak"></b></span>
+  </div>
+  <p id="resCounts" class="tagline"></p>
+  <div class="row"><canvas id="resHisto" width="440" height="120"></canvas>
+  <canvas id="resHeat" width="300" height="96" style="background:var(--panel);border:1px solid var(--line);border-radius:12px"></canvas></div>
+  <p id="resMean" class="hint"></p>
+  <div class="row">
+    <button id="btnAgain" class="btn primary big">Play again</button>
+    <button id="btnApplyCalib" class="btn" hidden>Apply as calibration</button>
+    <button id="btnResBack" class="btn ghost">Song list</button>
+  </div>
+</section>
+
+</main>
+
+<div id="game" hidden>
+  <canvas id="cvHw"></canvas>
+  <canvas id="cvHud"></canvas>
+  <div id="vignette"></div>
+  <div id="dimmer"></div>
+  <div id="pauseMenu" class="overlay" hidden>
+    <div class="sheet">
+      <h2>Paused</h2>
+      <button id="btnResume" class="btn primary">Resume (rewinds 2s)</button>
+      <button id="btnRestartP" class="btn">Restart</button>
+      <button id="btnQuit" class="btn ghost">Quit to song list</button>
+    </div>
+  </div>
+</div>
+
+<div id="dlg" class="overlay" hidden></div>
+
+<div id="shortcuts" class="overlay" hidden>
+  <div class="sheet">
+    <h2>Shortcuts</h2>
+    <table>
+      <tr><td><kbd>a</kbd>..<kbd>z</kbd></td><td>type the falling words; first letter locks on</td></tr>
+      <tr><td><kbd>Shift</kbd></td><td>sustain pedal (and sharps on Expert)</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>pause / back</td></tr>
+      <tr><td><kbd>Enter</kbd></td><td>select</td></tr>
+      <tr><td><kbd>?</kbd></td><td>this panel</td></tr>
+    </table>
+    <button id="btnShortcutsClose" class="btn">Close</button>
+  </div>
+</div>
+
+<div id="toasts"></div>
+<script>
+'use strict';
+/* ============================================================
+   Falling Note. Single file, vanilla JS, no network, no build.
+   Modules: core, AudioEngine, songs, ChartProcessor, Renderer,
+   Game (scheduler + judge), importers, UI. In that order.
+   ============================================================ */
+
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const clamp = (v,a,b) => v<a?a:v>b?b:v;
+const lerp = (a,b,t) => a+(b-a)*t;
+const m2f = m => 440*Math.pow(2,(m-69)/12);
+const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const midiName = m => NOTE_NAMES[m%12]+(Math.floor(m/12)-1);
+const median = a => { const s=[...a].sort((x,y)=>x-y); return s.length? (s.length%2? s[(s.length-1)/2] : (s[s.length/2-1]+s[s.length/2])/2) : 0; };
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const IS_TOUCH = 'ontouchstart' in window;
+
+const LANE_COLORS = ['#2DD4BF','#FBBF24','#FB7185','#A78BFA','#A3E635','#38BDF8'];
+const LANE_SHAPES = ['circle','square','diamond','triangle','hexagon','pentagon'];
+
+function hexRgb(h){ return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]; }
+function rgbCss(r,g,b,a=1){ return `rgba(${r|0},${g|0},${b|0},${a})`; }
+// mix two hex colours; used for depth desaturation and the hand-split hue shift
+function mixHex(h1,h2,t){ const a=hexRgb(h1),b=hexRgb(h2); return [lerp(a[0],b[0],t),lerp(a[1],b[1],t),lerp(a[2],b[2],t)]; }
+
+const DEFAULT_BINDS = {
+  4:['KeyD','KeyF','KeyJ','KeyK'],
+  5:['KeyD','KeyF','Space','KeyJ','KeyK'],
+  6:['KeyS','KeyD','KeyF','KeyJ','KeyK','KeyL'],
+  7:['KeyS','KeyD','KeyF','Space','KeyJ','KeyK','KeyL'],
+  8:['KeyA','KeyS','KeyD','KeyF','KeyJ','KeyK','KeyL','Semicolon'],
+};
+const codeLabel = c => c.replace(/^Key/,'').replace(/^Digit/,'').replace('Space','Spc').replace('Semicolon',';');
+
+const WINDOW_SCALE = { strict:0.75, normal:1, lenient:1.35 };
+// Letters are judged tighter than words: there is no word to read first.
+// Words keep the wider windows on their first keystroke only.
+const WIN_LETTER = { perfect:0.040, great:0.080, good:0.125 };
+const WIN_WORD   = { perfect:0.045, great:0.090, good:0.140 };
+function windows(){
+  if(Save.data.settings.relaxed){
+    const r={ perfect:0.09, great:0.17, good:0.25 };
+    return { letter:r, word:r };
+  }
+  const s = WINDOW_SCALE[Save.data.settings.windows]||1;
+  const sc=w=>({ perfect:w.perfect*s, great:w.great*s, good:w.good*s });
+  return { letter:sc(WIN_LETTER), word:sc(WIN_WORD) };
+}
+
+// density limits are keystrokes, calibrated for typing. wordThreshold is the
+// mean inter-onset gap under which a run is fast enough to become a WORD;
+// anything slower is the melody proper and plays one timed letter per note.
+// wordShare is the target fraction of runs that are words.
+const DIFFS = {
+  easy:   { label:'Easy',   maxWordLength:3, targetWPM:18, approachTime:3.2, burstCap:3, meanCap:1.5, chordMax:1, overhit:false, homeRow:true, wordThreshold:0.130, wordShare:0.08 },
+  medium: { label:'Medium', maxWordLength:5, targetWPM:32, approachTime:2.6, burstCap:5, meanCap:2.7, chordMax:2, overhit:true, wordThreshold:0.160, wordShare:0.18 },
+  hard:   { label:'Hard',   maxWordLength:7, targetWPM:50, approachTime:2.2, burstCap:7, meanCap:4.2, chordMax:3, overhit:true, wordThreshold:0.190, wordShare:0.28 },
+  expert: { label:'Expert', maxWordLength:8, targetWPM:70, approachTime:1.8, burstCap:9, meanCap:5.8, chordMax:4, overhit:true, mixedCase:true, wordThreshold:0.220, wordShare:0.38 },
+};
+
+/* ---------------- persistence ---------------- */
+const SAVE_KEY = 'fallingnote.v1';
+const Save = {
+  data: null,
+  defaults(){ return {
+    version:2,
+    settings:{ master:0.9, backing:0.8, miss:'muted', windows:'normal',
+      assist:'snap', layout:'auto', approachOverride:0, relaxed:false, speed:100, metronome:'auto' },
+    binds: JSON.parse(JSON.stringify(DEFAULT_BINDS)),   // vestigial, kept for rollback safety
+    calib:{ audio:0, video:0, done:false },
+    scores:{},            // key: songId|diff -> {best:{acc,grade,score,combo,wpm}, hist:[acc..12]}
+    legacyScores:{},      // v1 lane-model scores, archived, never mixed
+    imported:[],          // Song objects: raw [beat,dur,pitch] triples, reprocess cleanly
+    profile:{},           // {wpm, acc, diff} from the typing test
+    flags:{ tutorialDone:false, typingTest:false, relaxedOffered:false },
+  };},
+  load(){
+    this.data = this.defaults();
+    try{
+      const raw = localStorage.getItem(SAVE_KEY);
+      if(raw){ const j = JSON.parse(raw);
+        for(const k of ['settings','calib','flags','profile']) Object.assign(this.data[k], j[k]||{});
+        if(j.binds) Object.assign(this.data.binds, j.binds);
+        if(Array.isArray(j.imported)) this.data.imported = j.imported;
+        if(!j.version){
+          // v1 save: scores were earned under the lane input model and are not
+          // comparable. Archive, do not mix.
+          this.data.legacyScores = j.scores||{};
+        } else {
+          if(j.scores) this.data.scores = j.scores;
+          if(j.legacyScores) this.data.legacyScores = j.legacyScores;
+        }
+      }
+    }catch(e){ /* corrupted save: start clean rather than crash */ }
+  },
+  persist(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(this.data)); }catch(e){ Toast.show('Could not save (storage full?)'); } },
+};
+
+/* ---------------- toasts ---------------- */
+const Toast = {
+  shown:new Set(),
+  show(msg,{once=false}={}){
+    if(once){ if(this.shown.has(msg)) return; this.shown.add(msg); }
+    const box=$('#toasts'); while(box.children.length>=3) box.firstChild.remove();
+    const el=document.createElement('div'); el.className='toast'; el.textContent=msg;
+    box.appendChild(el); setTimeout(()=>el.remove(),3000);
+  },
+};
+
+/* ---------------- screens & dialogs ---------------- */
+let currentScreen='scr-splash';
+function showScreen(id){
+  $$('.screen').forEach(s=>s.classList.toggle('active', s.id===id));
+  currentScreen=id;
+  const first=$('#'+id).querySelector('button,[tabindex],input,textarea,select');
+  if(first) first.focus({preventScroll:true});
+}
+function showDlg(html){
+  const d=$('#dlg'); d.innerHTML=`<div class="sheet">${html}</div>`; d.hidden=false;
+  const first=d.querySelector('button,input'); if(first) first.focus();
+  return d;
+}
+function closeDlg(){ const d=$('#dlg'); d.hidden=true; d.innerHTML=''; }
+function confirmDlg(text, okLabel, cb){
+  const d=showDlg(`<h2>Sure?</h2><p class="tagline">${text}</p>
+    <div class="row"><button id="dlgOk" class="btn danger">${okLabel}</button>
+    <button id="dlgNo" class="btn">Cancel</button></div>`);
+  d.querySelector('#dlgOk').onclick=()=>{ closeDlg(); cb(); };
+  d.querySelector('#dlgNo').onclick=closeDlg;
+  d.querySelector('#dlgNo').focus();
+}
+/* ============================================================
+   AudioEngine. Everything is synthesised: zero assets, zero
+   load time, and tempo changes never touch pitch.
+   Buses: melody -> comp -> master; backing -> duck -> shelf ->
+   lowpass -> master; melody send -> convolver -> master;
+   master -> limiter -> destination.
+   ============================================================ */
+
+class PianoVoice {
+  // 5 inharmonic partials + hammer transient. Velocity shapes TIMBRE
+  // (upper partials bloom at high velocity), not just level.
+  constructor(p, vel, when, dest, opts={}){
+    const AEc = AE.ctx, sr = AEc.sampleRate;
+    this.p=p; this.startT=when; this.releasing=false; this.done=false;
+    const f = m2f(p);
+    const pitch01 = clamp((p-21)/87, 0, 1);
+    // stiffness B rises steeply toward the treble; interpolate in log space
+    const B = Math.exp(lerp(Math.log(6e-5), Math.log(4e-3), pitch01));
+    const baseDecay = Math.exp(lerp(Math.log(8), Math.log(1.2), clamp((p-36)/60,0,1)));
+    this.baseDecay = baseDecay;
+    const gs = opts.gainScale ?? 1;
+
+    this.out = AEc.createGain(); this.out.gain.value = 1;
+    this.pan = AEc.createStereoPanner();
+    this.pan.pan.value = lerp(-0.6, 0.6, pitch01);   // grand piano from the player's seat
+    this.out.connect(this.pan); this.pan.connect(dest);
+
+    this.oscs=[]; this.gains=[];
+    for(let n=1;n<=5;n++){
+      const fn = f*n*Math.sqrt(1+B*n*n);
+      if(fn > sr*0.45) break;
+      const o=AEc.createOscillator(); o.type='sine'; o.frequency.value=fn;
+      const g=AEc.createGain();
+      const peak = Math.pow(vel, 0.6*n)/n * 0.26 * gs;
+      const decay = baseDecay/(1+0.4*n);
+      g.gain.setValueAtTime(0.0001, when);
+      g.gain.linearRampToValueAtTime(peak, when+0.008);
+      g.gain.setTargetAtTime(0.0001, when+0.01, decay/3);
+      o.connect(g); g.connect(this.out);
+      o.start(when);
+      o.stop(when + baseDecay*1.6 + 0.6);
+      this.oscs.push(o); this.gains.push(g);
+    }
+    // hammer: short noise burst, bandpass tracks velocity (brighter when hit hard)
+    const h=AEc.createBufferSource(); h.buffer=AE.noiseBuf;
+    const bp=AEc.createBiquadFilter(); bp.type='bandpass';
+    bp.frequency.value = Math.min(f*(2.5+1.5*vel), sr*0.4); bp.Q.value=1.2;
+    const hg=AEc.createGain();
+    hg.gain.setValueAtTime(Math.pow(vel,1.5)*0.5*gs, when);
+    hg.gain.setTargetAtTime(0.0001, when+0.002, 0.005);
+    h.connect(bp); bp.connect(hg); hg.connect(this.out);
+    h.start(when); h.stop(when+0.03);
+    this.hammer=h;
+
+    if(this.oscs[0]) this.oscs[0].onended = ()=>{ this.done=true; AE.reap(); };
+    if(opts.dur != null) this.release(when+opts.dur);
+  }
+  release(at, {thump=true}={}){
+    if(this.releasing) return;
+    if(AE.pedal && at<=AE.now()+0.01){ AE.pedalHeld.push(this); return; }  // pedal holds the dampers off
+    this.releasing=true;
+    for(const g of this.gains){ g.gain.cancelScheduledValues(at); g.gain.setTargetAtTime(0.0001, at, 0.05); } // ~180ms damper
+    for(const o of this.oscs){ try{ o.stop(at+0.4); }catch(e){} }
+    if(thump && AE.noiseBuf){  // dampers are not silent
+      const c=AE.ctx, t=Math.max(at, c.currentTime);
+      const s=c.createBufferSource(); s.buffer=AE.noiseBuf;
+      const lp=c.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=350;
+      const g=c.createGain(); g.gain.setValueAtTime(0.032,t); g.gain.setTargetAtTime(0.0001,t+0.005,0.02);
+      s.connect(lp); lp.connect(g); g.connect(this.out);
+      s.start(t); s.stop(t+0.09);
+    }
+  }
+  stopNow(){
+    this.releasing=true;
+    const t=AE.now();
+    for(const g of this.gains){ g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0.0001,t,0.015); }
+    for(const o of this.oscs){ try{ o.stop(t+0.08); }catch(e){} }
+    try{ this.hammer.stop(t); }catch(e){}
+  }
+}
+
+const AE = {
+  ctx:null, voices:[], pedal:false, pedalHeld:[], combo:0, fxBase:0.08,
+  ensure(){
+    if(!this.ctx) this._build();
+    if(this.ctx.state==='suspended') this.ctx.resume();
+    return this.ctx;
+  },
+  now(){ return this.ctx.currentTime; },
+  _build(){
+    const C = new (window.AudioContext||window.webkitAudioContext)();
+    this.ctx=C;
+    // master -> limiter -> out
+    this.master=C.createGain(); this.master.gain.value=Save.data.settings.master;
+    this.limiter=C.createDynamicsCompressor();
+    Object.assign(this.limiter, {}); const L=this.limiter;
+    L.threshold.value=-1; L.knee.value=0; L.ratio.value=20; L.attack.value=0.003; L.release.value=0.25;
+    this.master.connect(L); L.connect(C.destination);
+    this.analyser=C.createAnalyser(); this.analyser.fftSize=64; this.analyser.smoothingTimeConstant=0.85;
+    this.master.connect(this.analyser);
+    // melody bus
+    this.melodyBus=C.createGain();
+    this.melodyComp=C.createDynamicsCompressor();
+    const M=this.melodyComp; M.threshold.value=-18; M.knee.value=6; M.ratio.value=4; M.attack.value=0.003; M.release.value=0.25;
+    this.melodyBus.connect(M); M.connect(this.master);
+    // Perfect hits route through here: brighter, not merely louder
+    this.brightShelf=C.createBiquadFilter(); this.brightShelf.type='highshelf';
+    this.brightShelf.frequency.value=3000; this.brightShelf.gain.value=3;
+    this.brightShelf.connect(this.melodyBus);
+    // reverb send (synthesised IR, no assets)
+    this.fxSend=C.createGain(); this.fxSend.gain.value=this.fxBase;
+    this.convolver=C.createConvolver(); this.convolver.buffer=this._makeIR(1.8);
+    this.fxWet=C.createGain(); this.fxWet.gain.value=0.9;
+    M.connect(this.fxSend); this.fxSend.connect(this.convolver); this.convolver.connect(this.fxWet); this.fxWet.connect(this.master);
+    // backing bus with sidechain duck + combo-driven lowpass
+    this.backingBus=C.createGain(); this.backingBus.gain.value=Save.data.settings.backing;
+    this.duckGain=C.createGain(); this.duckGain.gain.value=1;
+    this.lowShelf=C.createBiquadFilter(); this.lowShelf.type='lowshelf'; this.lowShelf.frequency.value=200; this.lowShelf.gain.value=2;
+    this.backLP=C.createBiquadFilter(); this.backLP.type='lowpass'; this.backLP.frequency.value=4000; this.backLP.Q.value=0.4;
+    this.backingBus.connect(this.duckGain); this.duckGain.connect(this.lowShelf); this.lowShelf.connect(this.backLP); this.backLP.connect(this.master);
+    // muted path for flubbed notes
+    this.mutedLP=C.createBiquadFilter(); this.mutedLP.type='lowpass'; this.mutedLP.frequency.value=700;
+    this.mutedLP.connect(this.master);
+    // clicks + previews
+    this.clickGain=C.createGain(); this.clickGain.gain.value=0.5; this.clickGain.connect(this.master);
+    this.previewGain=C.createGain(); this.previewGain.gain.value=0.3; this.previewGain.connect(this.master);
+    // noise buffer shared by hammers/thumps/clanks
+    const len=Math.floor(C.sampleRate*0.1), nb=C.createBuffer(1,len,C.sampleRate), d=nb.getChannelData(0);
+    for(let i=0;i<len;i++) d[i]=Math.random()*2-1;
+    this.noiseBuf=nb;
+  },
+  _makeIR(sec){
+    const C=this.ctx, len=Math.floor(C.sampleRate*sec), b=C.createBuffer(2,len,C.sampleRate);
+    for(let ch=0;ch<2;ch++){ const d=b.getChannelData(ch);
+      for(let i=0;i<len;i++){ const t=i/len; d[i]=(Math.random()*2-1)*Math.pow(1-t,3)*0.5; } }
+    return b;
+  },
+  reap(){ if(this.voices.length>24) this.voices=this.voices.filter(v=>!v.done); },
+  _steal(){
+    if(this.voices.length<32) return;
+    let v = this.voices.find(x=>x.releasing&&!x.done);
+    if(!v){ let q=1/0; for(const x of this.voices){ if(!x.done && x.startT<q){ q=x.startT; v=x; } } }
+    if(v){ v.stopNow(); this.voices=this.voices.filter(x=>x!==v); }
+  },
+  piano(p, vel, when, dest, opts={}){
+    this._steal();
+    const v=new PianoVoice(p, clamp(vel,0.05,1), when, dest, opts);
+    this.voices.push(v); return v;
+  },
+  // a judged hit: play the NOTE'S pitch (never a letter-derived pitch), duck the
+  // backing, and layer the combo reward voices. `when` exists for the Rhythm
+  // Assist quantizer; it defaults to now and can never be in the past.
+  // `bright` routes Perfect hits through the +3dB high shelf.
+  melodyHit(p, vel, dur, sustain, when, bright){
+    const t=Math.max(when??this.now(), this.now()+0.001);
+    const v=this.piano(p, vel, t, bright? this.brightShelf : this.melodyBus, sustain? {} : {dur:Math.max(dur,0.25)});
+    this._duck();
+    if(this.combo>=20) this.piano(p+12, vel*0.9, t, this.melodyBus, {gainScale:0.15, dur:Math.max(dur,0.25)});
+    if(this.combo>=30) this.piano(p+9,  vel*0.9, t, this.melodyBus, {gainScale:0.08, dur:Math.max(dur,0.25)});
+    return v;
+  },   // no other AE changes in the v4 refactor: verified, not rebuilt
+  missNote(p, dur){
+    const mode=Save.data.settings.miss;
+    if(mode==='silence') return;
+    if(mode==='assist'){ this.melodyHit(p, 1, dur, false); return; }
+    // muted: dulled note + a short clank so the flub is audible but the song survives
+    const t=this.now();
+    this.piano(p, 0.2, t, this.mutedLP, {gainScale:0.9, dur:Math.max(dur,0.2)});
+    const s=this.ctx.createBufferSource(); s.buffer=this.noiseBuf;
+    const bp=this.ctx.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=900; bp.Q.value=2;
+    const g=this.ctx.createGain(); g.gain.setValueAtTime(0.12,t); g.gain.setTargetAtTime(0.0001,t+0.004,0.02);
+    s.connect(bp); bp.connect(g); g.connect(this.master); s.start(t); s.stop(t+0.08);
+  },
+  backingNote(p, vel, when, dur){
+    if(p<45) return this.bass(p, vel, when, dur);
+    return this.piano(p, vel*0.85, when, this.backingBus, {gainScale:0.9, dur});
+  },
+  bass(p, vel, when, dur){
+    // filtered square with a pitch-drop transient; cheap and sits under the piano
+    const C=this.ctx, f=m2f(p);
+    const o=C.createOscillator(); o.type='square';
+    o.frequency.setValueAtTime(f*1.5, when);
+    o.frequency.exponentialRampToValueAtTime(f, when+0.03);
+    const lp=C.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=Math.min(f*6,900); lp.Q.value=0.5;
+    const g=C.createGain();
+    g.gain.setValueAtTime(0.0001,when); g.gain.linearRampToValueAtTime(0.22*vel, when+0.01);
+    g.gain.setTargetAtTime(0.0001, when+Math.max(dur-0.05,0.05), 0.06);
+    o.connect(lp); lp.connect(g); g.connect(this.backingBus);
+    o.start(when); o.stop(when+dur+0.4);
+    const v={startT:when, releasing:false, done:false, release(){}, stopNow(){ try{o.stop();}catch(e){} this.done=true; }};
+    return v;
+  },
+  click(when, accent, soft){
+    const C=this.ctx, o=C.createOscillator(); o.type='sine'; o.frequency.value=accent?1400:1000;
+    const g=C.createGain(); g.gain.setValueAtTime(soft?0.16:0.5,when); g.gain.setTargetAtTime(0.0001,when+0.005,0.012);
+    o.connect(g); g.connect(this.clickGain); o.start(when); o.stop(when+0.06);
+    return o;
+  },
+  _duck(){
+    const g=this.duckGain.gain, t=this.now();
+    g.cancelScheduledValues(t); g.setValueAtTime(g.value, t);
+    g.linearRampToValueAtTime(0.84, t+0.06);       // -1.5dB dip
+    g.setTargetAtTime(1, t+0.06, 0.09);            // ~180ms recovery
+  },
+  setCombo(c){
+    this.combo=c;
+    if(!this.ctx) return;
+    const t01=clamp(c,0,30)/30, now=this.now();
+    this.backLP.frequency.setTargetAtTime(4000*Math.pow(4.5,t01), now, 0.3);
+    this.fxBase=lerp(0.08,0.25,t01); this._applyFx();
+  },
+  comboBreakFX(){
+    if(!this.ctx) return;
+    const t=this.now(), g=this.duckGain.gain;
+    g.cancelScheduledValues(t); g.setValueAtTime(g.value,t);
+    g.linearRampToValueAtTime(0.75, t+0.02);       // -2.5dB
+    g.setTargetAtTime(1, t+0.2, 0.1);
+    this.backLP.frequency.cancelScheduledValues(t);
+    this.backLP.frequency.setTargetAtTime(4000, t, 0.04);
+  },
+  _applyFx(){ this.fxSend.gain.setTargetAtTime(this.fxBase + (this.pedal?0.12:0), this.now(), 0.08); },
+  pedalDown(){ if(this.pedal||!this.ctx) return; this.pedal=true; this._applyFx(); },
+  pedalUp(){
+    if(!this.pedal||!this.ctx) return; this.pedal=false; this._applyFx();
+    const t=this.now(); for(const v of this.pedalHeld) v.release(t);
+    this.pedalHeld.length=0;
+  },
+  panic(){
+    if(!this.ctx) return;
+    for(const v of this.voices) if(!v.done) v.stopNow();
+    this.voices.length=0; this.pedalHeld.length=0;
+  },
+  setMaster(v){ if(this.ctx) this.master.gain.setTargetAtTime(v, this.now(), 0.05); },
+  setBacking(v){ if(this.ctx) this.backingBus.gain.setTargetAtTime(v, this.now(), 0.05); },
+  latencyEstimate(){
+    if(!this.ctx) return 0;
+    return ((this.ctx.outputLatency||0) + (this.ctx.baseLatency||0));  // outputLatency is missing in Safari
+  },
+  bandLow(){  // smoothed low-band energy 0..1 for the background pulse
+    if(!this.analyser) return 0;
+    const a=new Uint8Array(16); this.analyser.getByteFrequencyData(a);
+    return (a[1]+a[2]+a[3])/(3*255);
+  },
+};
+/* ============================================================
+   Bundled songs. All public domain. Notes are [beat, dur, midi].
+   Melodies follow the scores where marked; several are excerpts
+   and the simple bass lines are original accompaniments, not
+   the composers' own. section/wordPack/feel drive the shelf,
+   the flavour pack, and swing handling.
+   ============================================================ */
+
+const SONGS = [
+
+/* ---------------- STARTERS ---------------- */
+{
+  id:'ode', title:'Ode to Joy', composer:'Beethoven', bpm:114, sig:4,
+  section:'starters', feel:'straight',
+  melody:[
+    [0,1,64],[1,1,64],[2,1,65],[3,1,67],[4,1,67],[5,1,65],[6,1,64],[7,1,62],
+    [8,1,60],[9,1,60],[10,1,62],[11,1,64],[12,1.5,64],[13.5,0.5,62],[14,2,62],
+    [16,1,64],[17,1,64],[18,1,65],[19,1,67],[20,1,67],[21,1,65],[22,1,64],[23,1,62],
+    [24,1,60],[25,1,60],[26,1,62],[27,1,64],[28,1.5,62],[29.5,0.5,60],[30,2,60],
+    [32,1,62],[33,1,62],[34,1,64],[35,1,60],[36,1,62],[37,0.5,64],[37.5,0.5,65],[38,1,64],[39,1,60],
+    [40,1,62],[41,0.5,64],[41.5,0.5,65],[42,1,64],[43,1,62],[44,1,60],[45,1,62],[46,2,55],
+    [48,1,64],[49,1,64],[50,1,65],[51,1,67],[52,1,67],[53,1,65],[54,1,64],[55,1,62],
+    [56,1,60],[57,1,60],[58,1,62],[59,1,64],[60,1.5,62],[61.5,0.5,60],[62,2,60],
+  ],
+  backing:[
+    [0,2,48],[2,2,55],[4,2,43],[6,2,50],[8,2,48],[10,2,55],[12,2,43],[14,2,50],
+    [16,2,48],[18,2,55],[20,2,43],[22,2,50],[24,2,48],[26,2,55],[28,2,43],[30,2,48],
+    [32,2,43],[34,2,50],[36,2,48],[38,2,55],[40,2,43],[42,2,50],[44,2,48],[46,2,43],
+    [48,2,48],[50,2,55],[52,2,43],[54,2,50],[56,2,48],[58,2,55],[60,2,43],[62,2,48],
+  ],
+},
+{
+  id:'twinkle', title:'Twinkle Twinkle', composer:'French traditional', bpm:100, sig:4,
+  section:'starters', feel:'straight',
+  melody: (()=>{ const A=[[0,1,60],[1,1,60],[2,1,67],[3,1,67],[4,1,69],[5,1,69],[6,2,67],
+      [8,1,65],[9,1,65],[10,1,64],[11,1,64],[12,1,62],[13,1,62],[14,2,60]];
+    const B=[[16,1,67],[17,1,67],[18,1,65],[19,1,65],[20,1,64],[21,1,64],[22,2,62],
+      [24,1,67],[25,1,67],[26,1,65],[27,1,65],[28,1,64],[29,1,64],[30,2,62]];
+    return A.concat(B, A.map(n=>[n[0]+32,n[1],n[2]])); })(),
+  backing: (()=>{ const out=[];
+    // simple root/fifth halves per bar
+    const seq=[48,53,48,43, 48,43,48,43, 48,43,48,43];
+    seq.forEach((r,i)=>{ out.push([i*4,2,r],[i*4+2,2,r+7]); });
+    return out; })(),
+},
+{
+  id:'frere', title:'Frere Jacques', composer:'French traditional', bpm:110, sig:4,
+  section:'starters', feel:'straight',
+  melody: (()=>{ const out=[];
+    const put=(o,ns)=>ns.forEach(n=>out.push([n[0]+o,n[1],n[2]]));
+    const P1=[[0,1,60],[1,1,62],[2,1,64],[3,1,60]];
+    const P2=[[0,1,64],[1,1,65],[2,2,67]];
+    const P3=[[0,.5,67],[.5,.5,69],[1,.5,67],[1.5,.5,65],[2,1,64],[3,1,60]];
+    const P4=[[0,1,60],[1,1,55],[2,2,60]];
+    put(0,P1); put(4,P1); put(8,P2); put(12,P2); put(16,P3); put(20,P3); put(24,P4); put(28,P4);
+    return out; })(),
+  backing: (()=>{ const out=[]; for(let b=0;b<32;b+=2) out.push([b,1,48],[b+1,1,55]); return out; })(),
+},
+{
+  id:'grace', title:'Amazing Grace', composer:'trad., New Britain (excerpt)', bpm:72, sig:3,
+  section:'starters', feel:'straight',
+  melody:[
+    [0,1,55],
+    [1,2,60],[3,.5,64],[3.5,.5,60],[4,2,64],[6,1,62],[7,2,60],[9,1,57],[10,2,55],[12,1,55],
+    [13,2,60],[15,.5,64],[15.5,.5,60],[16,2,64],[18,1,62],[19,5,67],
+    [24,1,67],[25,2,64],[27,1,62],[28,2,60],[30,1,57],[31,5,60],
+  ],
+  backing:[
+    [1,3,48],[4,3,48],[7,3,53],[10,3,48],[13,3,48],[16,3,48],[19,3,55],[22,3,55],
+    [25,3,48],[28,3,53],[31,3,48],
+  ],
+},
+
+/* ---------------- CLASSICAL ---------------- */
+{
+  id:'elise', title:'Fur Elise', composer:'Beethoven', bpm:132, sig:3,
+  section:'classical', wordPack:'concert', feel:'straight',
+  melody:[
+    [0,0.5,76],[0.5,0.5,75],
+    [1,0.5,76],[1.5,0.5,75],[2,0.5,76],[2.5,0.5,71],[3,0.5,74],[3.5,0.5,72],
+    [4,1,69],[5.5,0.5,60],[6,0.5,64],[6.5,0.5,69],
+    [7,1,71],[8.5,0.5,64],[9,0.5,68],[9.5,0.5,71],
+    [10,1,72],[11.5,0.5,64],[12,0.5,76],[12.5,0.5,75],
+    [13,0.5,76],[13.5,0.5,75],[14,0.5,76],[14.5,0.5,71],[15,0.5,74],[15.5,0.5,72],
+    [16,1,69],[17.5,0.5,60],[18,0.5,64],[18.5,0.5,69],
+    [19,1,71],[20.5,0.5,64],[21,0.5,72],[21.5,0.5,71],
+    [22,2,69],
+    [25,1,71],[26,1,72],[27,1,74],
+    [28,1.5,76],[29.5,0.5,67],[30,0.5,77],[30.5,0.5,76],
+    [31,1.5,74],[32.5,0.5,65],[33,0.5,76],[33.5,0.5,74],
+    [34,1.5,72],[35.5,0.5,64],[36,0.5,74],[36.5,0.5,72],
+    [37,1,71],[38.5,0.5,64],[39,0.5,76],[39.5,0.5,75],
+    [40,0.5,76],[40.5,0.5,75],[41,0.5,76],[41.5,0.5,71],[42,0.5,74],[42.5,0.5,72],
+    [43,1,69],[44.5,0.5,60],[45,0.5,64],[45.5,0.5,69],
+    [46,1,71],[47.5,0.5,64],[48,0.5,68],[48.5,0.5,71],
+    [49,1,72],[50.5,0.5,64],[51,0.5,76],[51.5,0.5,75],
+    [52,0.5,76],[52.5,0.5,75],[53,0.5,76],[53.5,0.5,71],[54,0.5,74],[54.5,0.5,72],
+    [55,1,69],[56.5,0.5,60],[57,0.5,64],[57.5,0.5,69],
+    [58,1,71],[59.5,0.5,64],[60,0.5,72],[60.5,0.5,71],
+    [61,2,69],
+  ],
+  backing:[
+    [4,0.5,45],[4.5,0.5,52],[5,0.5,57],  [7,0.5,40],[7.5,0.5,52],[8,0.5,56],
+    [10,0.5,45],[10.5,0.5,52],[11,0.5,57],
+    [16,0.5,45],[16.5,0.5,52],[17,0.5,57],  [19,0.5,40],[19.5,0.5,52],[20,0.5,56],
+    [22,0.5,45],[22.5,0.5,52],[23,0.5,57],
+    [25,0.5,48],[25.5,0.5,55],[26,0.5,60],  [28,0.5,43],[28.5,0.5,55],[29,0.5,59],
+    [31,0.5,45],[31.5,0.5,52],[32,0.5,57],  [34,0.5,40],[34.5,0.5,52],[35,0.5,56],
+    [37,0.5,45],[37.5,0.5,52],[38,0.5,57],
+    [43,0.5,45],[43.5,0.5,52],[44,0.5,57],  [46,0.5,40],[46.5,0.5,52],[47,0.5,56],
+    [49,0.5,45],[49.5,0.5,52],[50,0.5,57],
+    [55,0.5,45],[55.5,0.5,52],[56,0.5,57],  [58,0.5,40],[58.5,0.5,52],[59,0.5,56],
+    [61,0.5,45],[61.5,0.5,52],[62,0.5,57],
+  ],
+},
+{
+  id:'minuet', title:'Minuet in G', composer:'Petzold', bpm:116, sig:3,
+  section:'classical', wordPack:'concert', feel:'straight',
+  melody:[
+    [0,1,74],[1,.5,67],[1.5,.5,69],[2,.5,71],[2.5,.5,72],
+    [3,1,74],[4,1,67],[5,1,67],
+    [6,1,76],[7,.5,72],[7.5,.5,74],[8,.5,76],[8.5,.5,78],
+    [9,1,79],[10,1,67],[11,1,67],
+    [12,1,72],[13,.5,74],[13.5,.5,72],[14,.5,71],[14.5,.5,69],
+    [15,1,71],[16,.5,72],[16.5,.5,71],[17,.5,69],[17.5,.5,67],
+    [18,1,66],[19,.5,67],[19.5,.5,69],[20,.5,71],[20.5,.5,67],
+    [21,3,69],
+    [24,1,74],[25,.5,67],[25.5,.5,69],[26,.5,71],[26.5,.5,72],
+    [27,1,74],[28,1,67],[29,1,67],
+    [30,1,76],[31,.5,72],[31.5,.5,74],[32,.5,76],[32.5,.5,78],
+    [33,1,79],[34,1,67],[35,1,67],
+    [36,1,72],[37,.5,74],[37.5,.5,72],[38,.5,71],[38.5,.5,69],
+    [39,1,71],[40,.5,72],[40.5,.5,71],[41,.5,69],[41.5,.5,67],
+    [42,1,69],[43,.5,71],[43.5,.5,69],[44,.5,67],[44.5,.5,66],
+    [45,3,67],
+  ],
+  backing:[
+    [0,3,43],[3,3,43],[6,3,48],[9,3,43],[12,3,45],[15,3,43],[18,3,50],[21,3,50],
+    [24,3,43],[27,3,43],[30,3,48],[33,3,43],[36,3,45],[39,3,43],[42,3,50],[45,3,43],
+  ],
+},
+{
+  id:'prelude', title:'Prelude in C', composer:'Bach, BWV 846 (excerpt)', bpm:72, sig:4,
+  section:'classical', wordPack:'concert', feel:'straight',
+  melody: (()=>{
+    const bars=[
+      [60,64,67,72,76],[60,62,69,74,77],[59,62,67,74,77],[60,64,67,72,76],
+      [60,64,69,76,81],[60,62,66,69,74],[59,62,67,74,79],[59,60,64,67,72],
+    ];
+    const out=[];
+    bars.forEach((c,bi)=>{ const o=bi*4;
+      for(const h of [0,2]){
+        const seq=[c[0],c[1],c[2],c[3],c[4],c[2],c[3],c[4]];
+        seq.forEach((p,k)=>out.push([o+h+k*0.25,0.25,p]));
+      }
+    });
+    const o=32, c=[60,64,67,72,76];
+    [c[0],c[1],c[2],c[3],c[4],c[2],c[3],c[4]].forEach((p,k)=>out.push([o+k*0.25,0.25,p]));
+    out.push([o+2,4,60]);
+    return out;
+  })(),
+  backing:[],
+},
+{
+  id:'gymno', title:'Gymnopedie No.1', composer:'Satie (excerpt)', bpm:70, sig:3,
+  section:'classical', wordPack:'concert', feel:'straight',
+  melody:[
+    [6,1,78],[7,1,81],[8,1,79],[9,1,78],[10,1,73],[11,1,71],[12,1,73],[13,1,74],[14,4,69],
+    [21,1,78],[22,1,81],[23,1,79],[24,1,78],[25,1,73],[26,1,71],[27,1,73],[28,1,74],[29,6,69],
+  ],
+  backing: (()=>{ const out=[];
+    for(let bar=0;bar<12;bar++){ const o=bar*3, isG=bar%2===0;
+      out.push([o,1,isG?43:50]);
+      const chord=isG?[59,62,66]:[57,61,66];
+      chord.forEach(p=>out.push([o+1,2,p]));
+    }
+    return out; })(),
+},
+{
+  id:'turca', title:'Rondo Alla Turca', composer:'Mozart (excerpt)', bpm:120, sig:2,
+  section:'classical', wordPack:'concert', feel:'straight',
+  melody: (()=>{
+    const P=o=>[
+      [o+0,.25,71],[o+.25,.25,69],[o+.5,.25,68],[o+.75,.25,69],
+      [o+1,.5,72],
+      [o+2,.25,74],[o+2.25,.25,72],[o+2.5,.25,71],[o+2.75,.25,72],
+      [o+3,.5,76],
+      [o+4,.25,77],[o+4.25,.25,76],[o+4.5,.25,75],[o+4.75,.25,76],
+      [o+5,.25,83],[o+5.25,.25,81],[o+5.5,.25,80],[o+5.75,.25,81],
+      [o+6,.25,83],[o+6.25,.25,81],[o+6.5,.25,80],[o+6.75,.25,81],
+      [o+7,1,84],
+    ];
+    const bridge=o=>[[o,.5,81],[o+.5,.5,83],[o+1,.5,84],[o+1.5,.5,83],[o+2,.5,81],[o+2.5,.5,80],[o+3,1,81]];
+    return [...P(0),...bridge(8),...P(12),
+      [20,.5,84],[20.5,.5,83],[21,.5,81],[21.5,.5,80],[22,2,81]];
+  })(),
+  backing: (()=>{ const out=[]; for(let b=0;b<24;b+=2) out.push([b,1,45],[b+1,1,52]); return out; })(),
+},
+{
+  id:'eine', title:'Eine kleine Nachtmusik', composer:'Mozart (excerpt)', bpm:130, sig:4,
+  section:'classical', wordPack:'concert', feel:'straight',
+  melody: (()=>{
+    const A=o=>[[o,1,67],[o+1,1,62],[o+2,1,67],[o+3,1,62],
+      [o+4,.5,67],[o+4.5,.5,62],[o+5,.5,67],[o+5.5,.5,71],[o+6,2,74]];
+    const B=o=>[[o,1,72],[o+1,1,69],[o+2,1,72],[o+3,1,69],
+      [o+4,.5,72],[o+4.5,.5,69],[o+5,.5,66],[o+5.5,.5,69],[o+6,2,62]];
+    return [...A(0),...B(9),...A(18),...B(27),
+      [36,.5,67],[36.5,.5,71],[37,.5,74],[37.5,.5,79],[38,2,79]];
+  })(),
+  backing: (()=>{ const out=[]; for(let b=0;b<40;b+=2) out.push([b,1,43],[b+1,1,50]); return out; })(),
+},
+{
+  id:'canon', title:'Canon in D', composer:'Pachelbel (excerpt)', bpm:64, sig:4,
+  section:'classical', wordPack:'concert', feel:'straight',
+  melody:[
+    [0,2,78],[2,2,76],[4,2,74],[6,2,73],[8,2,71],[10,2,69],[12,2,71],[14,2,73],
+    [16,2,74],[18,2,73],[20,2,71],[22,2,69],[24,2,67],[26,2,66],[28,2,67],[30,2,64],
+    [32,1,62],[33,1,66],[34,1,69],[35,1,67],[36,1,66],[37,1,62],[38,1,66],[39,1,64],
+    [40,1,62],[41,1,59],[42,1,62],[43,1,69],[44,1,67],[45,1,71],[46,1,69],[47,1,67],
+    [48,1,66],[49,1,62],[50,1,64],[51,1,61],[52,2,62],
+  ],
+  backing: (()=>{ const g=[50,45,47,42,43,38,43,45], out=[];
+    for(let c=0;c<3;c++) g.forEach((p,i)=>out.push([c*16+i*2,2,p]));
+    out.push([48,2,50],[50,2,45],[52,2,50]);
+    return out; })(),
+},
+{
+  id:'bee', title:'Flight of the Bumblebee', composer:'Rimsky-Korsakov (excerpt)', bpm:150, sig:4,
+  section:'classical', wordPack:'concert', feel:'straight',
+  // chromatic character study, the joke Expert chart
+  melody: (()=>{ const out=[]; let b=0;
+    const step=p=>{ out.push([b,.25,p]); b+=.25; };
+    for(let rep=0;rep<2;rep++){
+      for(let p=76;p>=64;p--) step(p);
+      [65,64,63,64].forEach(step);
+      for(let p=64;p<=76;p++) step(p);
+      [75,76,77,76].forEach(step);
+    }
+    for(let p=76;p>=64;p--) step(p);
+    out.push([b,2,64]);
+    return out; })(),
+  backing:[],
+},
+
+/* ---------------- RAGTIME ---------------- */
+{
+  id:'entertainer', title:'The Entertainer', composer:'Joplin (excerpt)', bpm:88, sig:4,
+  section:'ragtime', feel:'straight',
+  melody: (()=>{
+    const P=o=>[
+      [o,.25,62],[o+.25,.25,63],[o+.5,.5,64],[o+1,.5,72],[o+1.5,.5,64],[o+2,.5,72],[o+2.5,.5,64],[o+3,1.5,72],
+      [o+5,.25,72],[o+5.25,.25,74],[o+5.5,.25,75],[o+5.75,.25,76],[o+6,.25,72],[o+6.25,.25,74],[o+6.5,.5,76],
+      [o+7,.5,71],[o+7.5,.5,74],[o+8,2,72],
+    ];
+    return [...P(0),...P(10),...P(20),...P(30)];
+  })(),
+  backing: (()=>{ const out=[]; for(let b=0;b<40;b+=2) out.push([b,1,48],[b+1,1,43]); return out; })(),
+},
+
+/* ---------------- SHANTIES & JIGS ---------------- */
+{
+  id:'sailor', title:'Drunken Sailor', composer:'trad. shanty (simplified)', bpm:120, sig:4,
+  section:'shanties', wordPack:'sea', feel:'straight',
+  melody: (()=>{
+    const mono=(o,p,end1,end2)=>{ const out=[];
+      for(let k=0;k<8;k++) out.push([o+k*.5,.5,p]);
+      out.push([o+4,1,end1],[o+5,1,end2]);
+      return out; };
+    const P4=o=>[[o,.5,62],[o+.5,.5,62],[o+1,.5,64],[o+1.5,.5,64],[o+2,.5,65],[o+2.5,.5,65],
+      [o+3,.5,67],[o+3.5,.5,67],[o+4,1,64],[o+5,1,62],[o+6,2,62]];
+    return [
+      ...mono(0,62,65,62), ...mono(8,60,64,60), ...mono(16,62,65,62), ...P4(24),
+      ...mono(32,62,65,62), ...mono(40,60,64,60), ...mono(48,62,65,62), ...P4(56),
+    ];
+  })(),
+  backing: (()=>{ const out=[];
+    const bars=[50,50,48,48,50,50,50,50, 50,50,48,48,50,50,50,50];
+    bars.forEach((r,i)=>out.push([i*4,1,r],[i*4+1,1,r+7],[i*4+2,1,r],[i*4+3,1,r+7]));
+    return out; })(),
+},
+{
+  id:'greensleeves', title:'Greensleeves', composer:'English trad., c.1580', bpm:170, sig:6,
+  section:'shanties', wordPack:'adventure', feel:'jig',
+  // beat unit is the eighth (6/8); A section with both endings
+  melody:[
+    [0,1,69],
+    [1,2,72],[3,1,74],[4,1.5,76],[5.5,.5,77],[6,1,76],
+    [7,2,74],[9,1,71],[10,1.5,67],[11.5,.5,69],[12,1,71],
+    [13,2,72],[15,1,69],[16,1.5,69],[17.5,.5,68],[18,1,69],
+    [19,2,71],[21,1,68],[22,2,64],[24,1,69],
+    [25,2,72],[27,1,74],[28,1.5,76],[29.5,.5,77],[30,1,76],
+    [31,2,74],[33,1,71],[34,1.5,67],[35.5,.5,69],[36,1,71],
+    [37,1.5,72],[38.5,.5,71],[39,1,69],[40,1.5,68],[41.5,.5,66],[42,1,68],
+    [43,5,69],
+  ],
+  backing: (()=>{ const roots=[45,43,45,40,45,43,40, 45,43,45,40,45,43,45], out=[];
+    roots.forEach((r,i)=>{ const o=1+i*3;   // dotted-quarter pulse under the jig
+      out.push([o,3,r]); });
+    return out; })(),
+},
+
+/* ---------------- GAME MUSIC ---------------- */
+{
+  id:'koro', title:'Korobeiniki', composer:'Russian trad., 1861', bpm:144, sig:4,
+  section:'game', feel:'straight',
+  melody: (()=>{ const A=[
+    [0,1,76],[1,0.5,71],[1.5,0.5,72],[2,1,74],[3,0.5,72],[3.5,0.5,71],
+    [4,1,69],[5,0.5,69],[5.5,0.5,72],[6,1,76],[7,0.5,74],[7.5,0.5,72],
+    [8,1.5,71],[9.5,0.5,72],[10,1,74],[11,1,76],
+    [12,1,72],[13,1,69],[14,1.75,69],
+    [16,1.5,74],[17.5,0.5,77],[18,1,81],[19,0.5,79],[19.5,0.5,77],
+    [20,1.5,76],[21.5,0.5,72],[22,1,76],[23,0.5,74],[23.5,0.5,72],
+    [24,1,71],[25,0.5,71],[25.5,0.5,72],[26,1,74],[27,1,76],
+    [28,1,72],[29,1,69],[30,1.75,69],
+  ]; return A.concat(A.map(n=>[n[0]+32,n[1],n[2]])); })(),
+  backing: (()=>{ const bars=[45,45,40,45,50,45,40,45], out=[];
+    for(let r=0;r<2;r++) bars.forEach((root,i)=>{ const o=r*32+i*4;
+      out.push([o,1,root],[o+1,1,root+7],[o+2,1,root],[o+3,1,root+7]); });
+    return out; })(),
+},
+];
+
+// taught by doing: four single letters, a 3-letter word, a 5-letter word
+const TUTORIAL_SONG = {
+  id:'tutorial', title:'Tutorial', composer:'', bpm:90, sig:4,
+  melody:[
+    [0,1,60],[2,1,64],[4,1,67],[6,1,72],
+    [9,.4,60],[9.4,.4,62],[9.8,.4,64],
+    [13,.4,60],[13.4,.4,62],[13.8,.4,64],[14.2,.4,65],[14.6,.4,67],
+  ],
+  backing:[],
+};
+const TUTORIAL_CAPTIONS = [
+  { b:-2.5, t:'A letter falls. Type it as the letter meets the bright line.' },
+  { b:7.2,  t:'A fast run becomes a word. Its first letter is timed; the rest is you.' },
+  { b:11.6, t:'Bigger word, same idea. Keep the tempo and it pays extra.' },
+  { b:16.2, t:'That\'s the game. Letters are the tune, words are the flourishes.' },
+];
+/* ============================================================
+   WORD_BANK and keyboard ergonomics data. Words are the input
+   surface now: each run of melody notes gets a real English
+   word whose length equals the note count. Raw lists are
+   filtered by exact length and deduped at load, so a stray
+   entry can never corrupt a bin.
+   ============================================================ */
+
+const WORD_RAW = {
+2:`an at be by do go he if in is it me my no of on or so to up us we as am ah ok
+hi ye yo id oh ow pi mu re la ti ma pa ax ex io un`,
+3:`the and for are but not you all can had her was one our out day get has him
+his how man new now old see two way who boy did its let put say she too use age
+ago aid aim air any arm art ask bad bag ban bar bat bed bee bet big bit box bus
+buy cab cap car cat cow cry cup cut dad den dig dim dip dog dot dry due ear eat
+egg elf end era eve eye fan far fat few fig fin fit fix fly fog fox fun fur gap
+gas gem gig got gum gut guy gym ham hat hay hen hey hid hip hit hog hop hot hub
+hue hug hut ice ill ink inn ion jam jar jaw jet job jog joy jug key kid kin kit
+lab lad lag lap law lay leg lid lie lip lit log lot low mad map mat may men met
+mid mix mob mom mop mud mug nap net nod nor nut oak oar odd off oil orb owe owl
+own pad pan pat paw pay pea pen pet pie pig pin pit pod pop pot pro pub pun pup
+rag ram ran rap rat raw ray red rib rid rim rip rob rod rot row rub rug run rut
+sad sat saw sea set sew shy sip sir sit six ski sky sly sob son sow spa spy sum
+sun tab tag tan tap tar tax tea ten tie tin tip toe ton top tow toy try tub tug
+urn van vat vet vow wag war wax web wed wet wig win wit woe wok won yak yam yes
+yet zip zoo ace act add ape apt ash bay bid bow con cod dew dye elk elm fee flu
+gel hem ivy jab keg lot map nab oat pal pry qua rye sag tho vie wry`,
+4:`able acid aged also area army away baby back bake ball band bank bare barn
+base bath bead beam bean bear beat been beer bell belt bend best bike bird bite
+blue boat body boil bold bolt bone book boot born both bowl brew brim brow bulk
+bull burn bush busy cake calf call calm came camp cane card care cart case cash
+cast cave cell chat chef chin chip chop cite city clan clap claw clay clip club
+clue coal coat code coil coin cold comb come cook cool cope copy cord core corn
+cost cove crab crew crop crow cube curb cure curl dare dark dart dash data dawn
+deal dear debt deck deep deer desk dial dice diet dine dirt dish dive dock dome
+done door dose down drag draw drew drip drop drum duck dull dusk dust duty each
+earl earn ease east easy edge else even ever exam exit face fact fade fail fair
+fall fame farm fast fate fear feat feed feel fell felt fern film find fine fire
+firm fish fist five flag flat flew flip flow foam fold folk fond font food foot
+fork form fort four free frog from fuel full fund gain game gate gave gaze gear
+gift girl give glad glow glue goal goat goes gold golf gone good grab grew grid
+grim grip grow gulf hail hair half hall hand hang hard harm hate haul have hawk
+head heal heap hear heat heel held helm help herb herd here hero hide high hike
+hill hint hire hold hole home hood hook hope horn hose host hour huge hull hunt
+hurt icon idea idle inch into iron item jade jail jazz join joke jolt jump jury
+just keen keep kept kind king kiss kite knee knew knit knob knot know lace lack
+lady lake lamb lamp land lane last late lawn lead leaf lean leap left lend lens
+less life lift like lime line link lion list live load loaf loan lock loft logo
+lone long look loop lord lose loss lost loud love luck lump lung made mail main
+make male mall many mark mask mast mate maze meal mean meat meet melt mend menu
+mess mild mile milk mill mind mine mint miss mist mode mood moon more moss most
+moth move much mule must myth nail name navy near neat neck need nest news next
+nice nine node none noon nose note noun oath obey once only onto open oval oven
+over pace pack page paid pail pain pair pale palm pane park part pass past path
+pave peak pear peck peel pier pile pill pine pink pipe plan play plot plug plum
+plus poem poet pole poll pond pony pool poor pore port pose post pour pray prey
+prop pull pump pure push quit race rack rail rain rake ramp rang rank rare rash
+rate read real reap rear reed reef reel rely rent rest rice rich ride ring ripe
+rise risk road roam roar rock rode role roll roof room root rope rose ruby rude
+rule rung rush rust safe sage said sail sale salt same sand sang sank save scan
+seal seam seat seed seek seem seen self sell send sent shed ship shoe shop shot
+show shut side sign silk sing sink site size skin slab slam slap sled slid slim
+slip slot slow snap snow soap sock sofa soft soil sold sole some song soon sort
+soul soup sour span spin spot star stay stem step stew stir stop stub such suit
+sung sunk sure swam swan swap swim tail take tale talk tall tame tank tape task
+team tear tell tend tent term test text than that them then they thin this thus
+tide tidy tile till tilt time tiny toad toll tomb tone took tool torn toss tour
+town trap tray tree trim trip true tube tuck tune turn twin type unit upon urge
+used user vain vase vast veil vein verb very vest view vine visa void volt vote
+wade wage wait wake walk wall wand want ward warm warn wash wave weak wear weed
+week well went were west what when whip whom wide wife wild will wind wine wing
+wink wipe wire wise wish with wolf wood wool word wore work worm worn wrap yard
+yarn year yell zero zone`,
+5:`about above actor adapt admit adopt after again agent agree ahead alarm album
+alert alike alive alley allow alone along aloud amber among angle ankle apart
+apple apply arena argue arise armor aroma array arrow aside asset atlas audio
+avoid awake award aware badge baker basic basin batch beach beard beast begin
+being belly below bench berry birth black blade blame blank blast blaze blend
+bless blind block bloom blown board boast bonus boost booth bound brain brake
+brand brave bread break breed brick bride brief bring brisk broad broke brook
+broom brown brush build built bunch burst cabin cable camel candy canoe cargo
+carry carve catch cause cedar chain chair chalk charm chart chase cheap check
+cheek cheer chess chest chief child chill choir chord chose civic civil claim
+clash clasp class clean clear clerk click cliff climb cloak clock close cloth
+cloud coach coast color comet coral couch could count court cover crack craft
+crane crash crawl cream creek crest crime crisp cross crowd crown crumb crush
+curve cycle daily dairy dance dealt debut decay delay dense depth diary dozen
+draft drain drama dream dress dried drift drill drink drive drove dusty dwell
+eager eagle early earth eight elbow elder empty enemy enjoy enter entry equal
+error essay event every exact exist extra fable faint fairy faith false fancy
+fatal fault favor feast fence ferry fever fiber field fifth fifty fight final
+first flame flash fleet flesh float flock flood floor flour fluid flute focus
+foggy force forge forth forty found frame fresh front frost fruit fully funny
+gauge ghost giant given glass gleam glide globe glory glove going goose grace
+grade grain grand grant grape grasp grass grave graze great green greet grief
+grill grind gross group grove grown guard guess guest guide habit happy hardy
+haste hatch haven heart heavy hedge hello hence hobby hoist honey honor horse
+hotel house human humor hurry ideal image imply index inner input irony issue
+ivory jelly jewel joint jolly judge juice kneel knife knock known label labor
+large laser later laugh layer learn lease least leave legal lemon level lever
+light limit linen liver lobby local lodge logic loose lorry lower loyal lucky
+lunar lunch lying magic major maple march match maybe mayor meant medal media
+melon mercy merge merit merry metal meter midst might mimic minor minus mixed
+model moist money month moral motor mound mount mouse mouth movie music naval
+nerve never newly night noble noise north notch novel nurse nylon occur ocean
+offer often olive onion orbit order organ other ought ounce outer owner paint
+panel paper party pasta paste patch pause peace peach pearl pedal penny petal
+phase phone photo piano piece pilot pinch pitch pivot place plain plane plant
+plate plaza plead pluck point polar porch pouch pound power press price pride
+prime print prize probe prone proof proud prove prune pulse punch pupil purse
+quest quick quiet quilt quite radar radio raise rally ranch range rapid ratio
+reach react ready realm rebel refer reign relax relay renew reply rider ridge
+rifle right rigid rinse risen rival river roast robin rocky rough round route
+royal rugby ruler rural saint salad sauce scale scare scarf scene scent scoop
+scope score scout scrap screw seize sense serve seven shade shaft shake shall
+shape share sharp sheep sheet shelf shell shift shine shirt shock shoot shore
+short shout shown sight silly since siren sixth sixty skill skirt slate sleep
+slice slide slope small smart smell smile smoke snack snake sneak solar solid
+solve sonic sorry sound south space spare spark speak speed spell spend spice
+spike spill spine spite split spoke spoon sport spray stack staff stage stain
+stair stake stale stall stamp stand stare start state steam steel steep steer
+stern stick stiff still sting stock stone stood stool store storm story stout
+stove strap straw strip stuck study stuff style sugar suite sunny super surge
+swear sweat sweep sweet swift swing sword syrup table taken taste teach tempo
+tenth thank theft their theme there these thick thief thing think third thorn
+those three threw throw thumb tiger tight timer title toast today token tooth
+topic torch total touch tough towel tower trace track trade trail train trait
+treat trend trial tribe trick troop truck truly trunk trust truth tulip tutor
+twice twist under union unite until upper upset urban usage usual valid value
+vapor vault verse video vigor virus visit vital vivid vocal voice vowel wagon
+waist watch water weary weigh weird whale wheat wheel where which while white
+whole whose widen width windy witty woman world worry worth would wound woven
+wrist write wrong yacht yeast yield young youth`,
+6:`absorb accent accept access acting action active actual advice advise afford
+agenda almost always amount animal annual answer anthem anyone appeal appear
+arctic around arrive artist aspect assist assume asylum attach attack attend
+august author autumn avenue backed banner barrel basket battle beauty become
+before behalf behind belief belong beside better beyond bishop border borrow
+bottle bottom bounce branch breath breeze bridge bright broken bronze bubble
+bucket budget buffet bundle burden bureau butter button camera campus candle
+cannon canvas carbon career carpet castle casual cattle caught cellar cement
+center chance change chapel charge cherry choice choose chorus chosen church
+circle clause clever client closet coffee column combat comedy common copper
+corner cotton county couple course cousin covers credit crisis custom damage
+danger debate decade decent decide defeat defend define degree demand depend
+deputy desert design desire detail devote dinner divide doctor dollar domain
+donkey double drawer driven driver during easily eating editor effect effort
+either eleven emerge empire employ enable ending energy engage engine enough
+ensure entire escape estate ethnic evenly exceed except excuse expand expect
+expert export extend fabric factor fallen family famous farmer father fellow
+female figure filter finger finish flavor flight flower flying follow forest
+forget formal format former fossil foster fourth frozen future galaxy garage
+garden garlic gather gender gentle giving global golden gospel govern ground
+growth guitar hammer handle happen harbor hardly hazard health heaven height
+hidden hockey hollow honest horror humble hunger hunter impact import income
+indeed indoor infant inform injury insect inside intend intent invest invite
+island itself jacket jungle junior kettle kidney kitten ladder lagoon lately
+latter launch lawyer leader league legacy legend length lesson letter likely
+liquid listen little living locate lonely losing luxury mainly makeup mammal
+manage manner marble margin marine marker market master matter meadow medium
+member memory mental mentor merely method middle mighty mirror mobile modern
+modest module moment monkey mostly mother motion murmur muscle museum mutual
+myself narrow nation native nature nearby nearly needle nephew nickel nobody
+normal notice notion number object obtain occupy office online option orange
+orchid origin output oyster palace parade parent partly patrol pattern peanut
+pebble pencil people pepper period permit person phrase picnic pigeon pillow
+pirate planet please plenty pocket poetry police policy polish porter postal
+potato praise prayer prefer pretty priest prince prison profit prompt proper
+public purple pursue puzzle rabbit racing random rarely rather reason recall
+recent recipe record reduce reform refuse regard region regret relate relief
+remain remark remedy remind remote remove rental repair repeat report rescue
+resist resort result retail retain return reveal review reward rhythm ribbon
+riding rocket rubber rustic saddle safety salmon sample saving scheme school
+scream screen script sculpt season second secret sector secure seldom select
+senior sensor sermon settle shadow shrine signal silent silver simple simply
+singer single sister sketch slight smooth soccer social socket sodium soften
+sonnet sooner source spirit spoken spread spring square stable statue steady
+stereo strain strand stream street stress strict stride strike string stroke
+strong studio submit subtle sudden suffer summer sunset supply surely survey
+switch symbol system tackle tailor talent target temple tender tennis theory
+thirty thread threat throne ticket timber tissue toffee tomato tongue toward
+travel treaty tribal tribute trophy tunnel turtle twelve twenty unfold unique
+united unless unlike update upward useful vacuum valley velvet vendor verbal
+vessel victim violet violin virtue vision visual volume voyage walnut wander
+wealth weapon weekly weight window winner winter wisdom wonder wooden worthy
+writer yellow zenith zigzag`,
+7:`ability absence academy account achieve acquire address advance airline
+already amazing amongst ancient another anxiety anybody applied approve arrange
+article assault athlete attempt attract auction average balance balcony barrier
+battery bearing because bedroom believe beneath benefit besides between bicycle
+billion binding biology blanket blessed brother brought builder burning cabinet
+capable capital captain capture careful carrier caution ceiling century certain
+chamber channel chapter charity charter chicken chimney circuit citizen classic
+climate closest clothes cluster coastal collect college combine comfort command
+comment company compare compete complex concept concern concert conduct confirm
+connect consist contact contain content contest context control convert cooking
+correct cottage council counter country courage crystal culture curious current
+curtain custody customs dessert destiny develop diagram diamond dictate digital
+dignity discuss disease display distant diverse drawing dynamic eastern economy
+edition elderly element enhance evening exactly examine example excited exhibit
+expense explain explore express extreme factory faculty failure fashion feature
+federal feeling fiction fifteen finance finding fishing fitness foreign forever
+formula fortune forward freedom further gallery garment general genuine gesture
+grocery habitat harvest heading healthy hearing heavily highway history holiday
+horizon housing hundred hunting husband imagine improve include initial inquiry
+insight inspire instant instead intense journal journey justice kitchen landing
+largely lasting laundry lecture leisure liberty library license limited machine
+manager mansion married massive maximum meaning measure medical meeting mineral
+minimum miracle mission mistake mixture monitor morning musical mystery natural
+neither nervous network nothing nowhere nuclear obvious offense officer opening
+operate opinion organic outcome outdoor outside overall package painter parking
+partner passage passion patient pattern payment penalty pension percent perfect
+perform perhaps picture pioneer plastic pointed popular portion poverty precise
+predict premium prepare present prevent primary printer privacy private problem
+process produce product profile program project promise promote protect protein
+provide purpose pushing qualify quality quarter radical railway readily reality
+receipt receive recover reflect regular related release remains removal replace
+request require reserve resolve respect respond restore retreat reunion revenue
+reverse routine running satisfy science seaside section segment serious service
+session setting seventy several shortly showing silence similar sitting sixteen
+skilled society soldier somehow speaker special species sponsor station stomach
+storage strange stretch student subject succeed success suggest summary support
+suppose supreme surface surgeon surplus survive suspect sustain teacher tonight
+totally tourism trading traffic trailer trainer transit trouble typical uniform
+unknown unusual upgrade utility variety vehicle venture version veteran victory
+village vintage virtual visible visitor waiting walking warning wealthy weather
+website weekend welcome welfare western whereas whether willing winning without
+witness working worried writing written`,
+8:`absolute abstract academic accident accurate achieved activity actually
+addition adequate advanced advocate aircraft alliance although aluminum analysis
+announce annually anywhere apparent appendix approach approval argument artistic
+assembly athletic attitude audience bachelor bacteria baseball bathroom becoming
+birthday boundary breaking building bulletin business calendar campaign capacity
+casualty category cautious ceremony chairman champion changing chemical children
+civilian clearing climbing clothing collapse colonial colorful combined commerce
+complete compound comprise computer conclude concrete conflict congress consider
+constant consumer continue contract contrast convince corridor coverage creation
+creative criminal critical crossing cultural currency customer database daughter
+deadline decision decrease delicate delivery describe designer detailed dialogue
+directly director disaster discount discover distance district dividend division
+doctrine document domestic dominant dramatic dressing dropping duration dynamics
+economic educated eighteen election electric elegance eligible emphasis employee
+engaging engineer enormous entirely entrance envelope estimate everyone evidence
+exchange exciting exercise existing expected explicit exposure extended exterior
+external facility familiar favorite feedback festival finished flagship focusing
+football forecast formerly fourteen fraction frequent friendly frontier function
+generate generous graduate grateful guardian guidance handling headline heritage
+historic homeland hospital humanity identify identity imperial incident increase
+indicate industry informal informed inherent innocent instance instruct interior
+internal interval intimate invasion involved isolated judgment junction keyboard
+landmark language laughter learning lifetime likewise literacy literary location
+magazine magnetic maintain majority marriage material maturity measured mechanic
+medicine memorial merchant midnight military minority moderate momentum monopoly
+moreover mortgage mountain movement multiple national negative neighbor nineteen
+northern notebook numerous observer occasion offering official offshore operator
+opponent opposite optimism ordinary organize original overcome overhead overseas
+painting parallel patience peaceful periodic personal persuade petition physical
+platform pleasant pleasure politics portrait position positive possible powerful
+practice precious pregnant presence preserve pressure previous princess priority
+probable producer profound progress property proposal prospect protocol provided
+province publicly purchase pursuant quantity question rational reaction recovery
+regional register relation relative relevant reliable religion remember reporter
+republic research resemble resident resource response revision rigorous romantic
+sandwich scenario schedule scrutiny seasonal secondly security sensible sentence
+separate sequence sergeant shipping shortage shoulder simplify situated slightly
+software solution somebody southern speaking spectrum spelling standard standing
+strategy strength striking struggle stunning suburban suitable superior supposed
+surprise survival sympathy syndrome teaching tendency terminal thinking thirteen
+thorough thousand together tomorrow touching tracking training transfer traveled
+treasure triangle tropical ultimate umbrella universe unlawful unlikely valuable
+variable vertical viewpoint violence volatile warranty weakness whatever wherever
+wildlife wireless withdraw workshop yourself`,
+};
+
+// Global tone filter: nothing clinical, violent, bureaucratic or distressing
+// falls out of the sky at you. Concrete and pleasant wins.
+const WORD_BLOCK = new Set(`penalty anxiety failure disease cancer tumour tumor
+illness funeral divorce poison wound agony misery despair panic trauma victim
+debt arrest prison weapon corpse autopsy deficit invoice audit lawsuit eviction
+violence casualty accident disaster criminal assault poverty grave tomb enemy
+combat attack threat crisis danger defeat horror hazard injury suffer stress
+burden hurt harm war sad ill sob cry jail fail fear woe fatal grief crime theft
+rifle cannon upset worry rash virus hunger weary lonely medical medicine nuclear
+offense suspect surgeon nervous worried trouble custody military mortgage
+sergeant syndrome invasion loss tax`.split(/\s+/));
+
+const WORD_BANK = {};
+{ const seen=new Set();
+  for(let len=2; len<=8; len++){
+    WORD_BANK[len]=(WORD_RAW[len]||'').split(/\s+/)
+      .filter(w=>w.length===len && /^[a-z]+$/.test(w) && !WORD_BLOCK.has(w) && !seen.has(w) && (seen.add(w),true));
+  }
+}
+
+/* per-song word packs: the flavour layer. Thin bins fall back to the bank. */
+const WORD_PACKS = {
+adventure:`gold quest sword shield anvil forge ember tavern lantern compass
+dagger cloak torch cavern moss fern oak iron steel coal gem ruby opal scroll
+spell staff bow arrow quiver hunt camp fire smoke dawn dusk banner bridge tower
+gate keep village harvest bounty relic amulet satchel`,
+sea:`sail wave tide mast rope deck hull anchor harbour gull salt foam storm port
+crew keel prow wind sailor voyage island reef whale net hook cargo bell beacon
+rudder lantern galley captain compass horizon current shoal driftwood`,
+nature:`fern moss birch cedar brook meadow thistle clover heron otter badger
+willow amber hazel bramble pebble drizzle breeze acorn nettle heather swallow
+finch orchard blossom hollow ridge`,
+kitchen:`butter honey pepper basil lemon walnut ginger cocoa syrup waffle pickle
+noodle dumpling mango apricot pastry skillet whisk kettle saffron nutmeg`,
+cosmic:`comet orbit nebula lunar solar rocket meteor cosmic planet galaxy crater
+eclipse stardust quasar aurora satellite`,
+concert:`sonata minuet allegro cadence chorale prelude tempo octave treble
+string quill velvet candle chapel rosin bellows encore rondo adagio`,
+};
+const PACK_BINS = {};
+for(const id in WORD_PACKS){
+  PACK_BINS[id]={};
+  for(const w of WORD_PACKS[id].split(/\s+/)){
+    if(!/^[a-z]{3,8}$/.test(w) || WORD_BLOCK.has(w)) continue;
+    (PACK_BINS[id][w.length]=PACK_BINS[id][w.length]||[]).push(w);
+  }
+}
+// single-letter runs draw from an ergonomics-ranked pool, not the bank
+const SINGLE_TIERS = ['asdfjkl','eruiowqpgh','tybnvmcxz'];
+
+/* ---------------- keyboard ergonomics (QWERTY assumptions) ---------------- */
+const KB_ROWS = ['qwertyuiop','asdfghjkl','zxcvbnm'];
+const KB_LEFT = new Set('qwertasdfgzxcvb');
+// finger columns for same-finger bigram detection
+const KB_FINGER = {};
+const KB_POS = {};   // {x, row} per letter, x in key units for direction scoring
+{ const cols=['qaz','wsx','edc','rfvtgb','yhnujm','ik','ol','p'];
+  cols.forEach((c,f)=>[...c].forEach(ch=>KB_FINGER[ch]=f));
+  KB_ROWS.forEach((row,r)=>[...row].forEach((ch,i)=>KB_POS[ch]={x:i+r*0.5, row:r}));
+}
+const isBlackKey = p => [1,3,6,8,10].includes(p%12);
+
+// on-screen keyboard label sets; e.key matching works for all layouts, this
+// is only what gets PAINTED on the display (11.2)
+const LAYOUTS = {
+  qwerty:  ['qwertyuiop','asdfghjkl','zxcvbnm'],
+  azerty:  ['azertyuiop','qsdfghjklm','wxcvbn'],
+  qwertz:  ['qwertzuiop','asdfghjkl','yxcvbnm'],
+  dvorak:  ['pyfgcrl','aoeuidhtns','qjkxbmwvz'],
+  colemak: ['qwfpgjluy','arstdhneio','zxcvbkm'],
+};
+
+/* seeded RNG: stable within a session, varies across sessions */
+const SESSION_SEED = (Math.random()*0xFFFFFFFF)>>>0;
+function hashStr(s){ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return h>>>0; }
+function makeRng(seed){ let x=(seed^SESSION_SEED)||1;
+  return ()=>{ x^=x<<13; x^=x>>>17; x^=x<<5; return ((x>>>0)/4294967296); }; }
+/* ============================================================
+   ChartProcessor v5. Letters by default, words as flourishes:
+   a run becomes a WORD only when it is genuinely fast
+   (meanIOI < wordThreshold); everything else plays one timed
+   letter per note. Words are ornaments. Letters are the tune.
+   LETTER IS NOT PITCH: every note keeps its own pitch in n.p.
+   ============================================================ */
+
+function beatMapper(song){
+  const tm = (song.tempoMap && song.tempoMap.length) ? song.tempoMap : [[0, song.bpm||120]];
+  const segs=[]; let sec=0;
+  for(let i=0;i<tm.length;i++){
+    if(i>0) sec += (tm[i][0]-tm[i-1][0]) * 60/tm[i-1][1];
+    segs.push({ b:tm[i][0], sec, spb:60/tm[i][1] });
+  }
+  return b=>{ let s=segs[0]; for(const g of segs){ if(g.b<=b+1e-9) s=g; else break; } return s.sec+(b-s.b)*s.spb; };
+}
+
+/* candidate grouping: rests, leaps, the length cap, and long holds end a group */
+function buildCandidates(notes, diff){
+  const cands=[]; let cur=null;
+  const close=()=>{ if(cur && cur.notes.length) cands.push(cur); cur=null; };
+  for(const n of notes){
+    const prev=cur && cur.notes[cur.notes.length-1];
+    let split=!cur;
+    if(prev){
+      if(n.b-(prev.b+prev.db) > 0.5) split=true;               // rest over an eighth
+      else if(Math.abs(n.p-prev.p) > 7) split=true;            // leap beyond a fifth
+      else if(cur.notes.length >= diff.maxWordLength) split=true;
+    }
+    if(split){ close(); cur={ t:n.t, notes:[] }; }
+    cur.notes.push(n);
+    if(n.hold && n.d>=0.8) close();                            // long holds end their group
+  }
+  close();
+  return cands;
+}
+
+function segmentRuns(notes, diff, thr){
+  const runs=[];
+  for(const c of buildCandidates(notes,diff)){
+    const n=c.notes.length;
+    const ioi = n>1 ? (c.notes[n-1].t-c.notes[0].t)/(n-1) : 1e9;
+    if(n>=3 && ioi<thr){ c.isWord=true; runs.push(c); }        // a genuine flurry
+    else for(const note of c.notes) runs.push({ t:note.t, notes:[note], isWord:false });
+  }
+  // never two words back to back: at least 2 letters between; explode the shorter
+  for(let guard=0; guard<200; guard++){
+    let fixed=true, since=99, last=-1;
+    for(let i=0;i<runs.length;i++){
+      if(runs[i].isWord){
+        if(last>=0 && since<2){
+          const kill = runs[last].notes.length<=runs[i].notes.length ? last : i;
+          const singles=runs[kill].notes.map(n=>({t:n.t,notes:[n],isWord:false}));
+          runs.splice(kill,1,...singles);
+          fixed=false; break;
+        }
+        last=i; since=0;
+      } else since++;
+    }
+    if(fixed) break;
+  }
+  // words may not carry a hold anywhere except the final note
+  for(const r of runs) if(r.isWord) for(let k=0;k<r.notes.length-1;k++) r.notes[k].hold=false;
+  return runs;
+}
+
+/* lyric mode: unchanged in spirit; the pasted text is all words */
+function segmentLyric(notes, words, diff){
+  const chunks=[];
+  for(const w of words){
+    let rest=w;
+    while(rest.length>diff.maxWordLength){
+      chunks.push({word:rest.slice(0,diff.maxWordLength-1), hyphen:true});
+      rest=rest.slice(diff.maxWordLength-1);
+    }
+    if(rest.length) chunks.push({word:rest, hyphen:false});
+  }
+  if(!chunks.length) return null;
+  const runs=[]; let i=0, ci=0;
+  while(i<notes.length){
+    const c=chunks[ci%chunks.length]; ci++;
+    const take=Math.min(c.word.length, notes.length-i);
+    const group=notes.slice(i,i+take);
+    for(let k=0;k<group.length-1;k++) group[k].hold=false;
+    runs.push({ t:group[0].t, notes:group, word:c.word.slice(0,take), hyphen:c.hyphen, isWord:take>1 });
+    i+=take;
+  }
+  return runs;
+}
+
+/* ---------------- word and letter selection ---------------- */
+function wordScore(w, run, bankIndex, bankLen){
+  const pairs=w.length-1;
+  let handAlt=0, rowJumps=0, sameFinger=0, doubled=0;
+  for(let i=1;i<w.length;i++){
+    const a=w[i-1], b=w[i];
+    if(KB_LEFT.has(a)!==KB_LEFT.has(b)) handAlt++;
+    if(KB_FINGER[a]!=null && KB_FINGER[a]===KB_FINGER[b]) sameFinger++;
+    rowJumps+=Math.abs((KB_POS[a]?.row??1)-(KB_POS[b]?.row??1));
+    if(a===b) doubled++;
+  }
+  let dir=0.5;
+  if(pairs>0){
+    const pd=Math.sign(run.notes[run.notes.length-1].p-run.notes[0].p);
+    const xd=Math.sign((KB_POS[w[w.length-1]]?.x??5)-(KB_POS[w[0]]?.x??5));
+    if(pd!==0 && xd!==0) dir = pd===xd?1:0;
+  }
+  return (pairs? 0.35*(handAlt/pairs) : 0.35)
+       + 0.20*(1-bankIndex/bankLen)
+       + (pairs? 0.15*(1-Math.min(rowJumps/(2*pairs),1)) : 0.15)
+       + 0.10*dir
+       - (pairs? 0.20*(sameFinger/pairs) : 0)
+       - 0.10*(doubled>0?1:0);
+}
+
+function assignWords(runs, diff, song, diffKey, opts={}){
+  const rng=makeRng(hashStr(song.id+'|'+diffKey));
+  const recent={}, lastFirsts=[];
+  let lastSingle='';
+  const minP=opts.minP??48, range=Math.max((opts.maxP??72)-minP,1);
+  const pack = opts.pack && PACK_BINS[opts.pack];
+
+  // single letters correlate keyboard position with pitch: over a phrase your
+  // hand physically travels the shape of the melody
+  const pickSingle=(note)=>{
+    const prefCol=(note.p-minP)/range*9;
+    let best=null,bs=-1e9;
+    for(const ch of 'abcdefghijklmnopqrstuvwxyz'){
+      if(ch===lastSingle || lastFirsts.includes(ch)) continue;
+      const tier = SINGLE_TIERS[0].includes(ch)? (diff.homeRow?2.0:1.2)
+                 : SINGLE_TIERS[1].includes(ch)? 0.6 : 0;
+      const s = tier - Math.abs((KB_POS[ch]?.x??5)-prefCol)*0.35 + rng()*0.15;
+      if(s>bs){ bs=s; best=ch; }
+    }
+    lastSingle=best||'f';
+    return lastSingle;
+  };
+
+  const tryList=(list,run)=>{
+    if(!list||!list.length) return null;
+    const used=recent[run.notes.length]||(recent[run.notes.length]=[]);
+    let best=null,bs=-1e9;
+    for(let pass=0;pass<3 && !best;pass++){
+      for(let bi=0;bi<list.length;bi++){
+        const w=list[bi];
+        if(pass<2 && used.includes(w)) continue;
+        if(pass<1 && lastFirsts.includes(w[0])) continue;
+        const s=wordScore(w,run,bi,list.length)+rng()*0.06;
+        if(s>bs){ bs=s; best=w; }
+      }
+    }
+    return best;
+  };
+
+  for(const run of runs){
+    if(run.word){ /* lyric mode already attached */ }
+    else if(run.notes.length===1){ run.word=pickSingle(run.notes[0]); }
+    else {
+      const len=Math.min(run.notes.length,8);
+      const bank=WORD_BANK[len]||[];
+      run.word = tryList(pack&&pack[len],run) || tryList(bank,run)
+              || ('aeiou'[len%5]).repeat(len);
+      const used=recent[len]||(recent[len]=[]);
+      used.push(run.word); if(used.length>25) used.shift();
+    }
+    run.word=run.word.slice(0,run.notes.length);
+    if(diff.mixedCase)
+      run.word=[...run.word].map((ch,i)=>isBlackKey(run.notes[i].p)?ch.toUpperCase():ch).join('');
+    lastFirsts.push(run.word[0].toLowerCase()); if(lastFirsts.length>3) lastFirsts.shift();
+    run.len=run.notes.length;
+    run.hasHold=!!run.notes[run.len-1].hold;
+  }
+  return runs;
+}
+
+/* ---------------- the pipeline ---------------- */
+function processChart(song, diffKey, customDiff, opts={}){
+  const diff = customDiff || DIFFS[diffKey];
+  const toSec = beatMapper(song);
+  const sig = song.sig||4;
+
+  const mk = arr => arr.map(a=>{
+    let [b,d,p,v]=a; v=v??0.82;
+    const qb=Math.round(b*4)/4;
+    if(Math.abs(toSec(qb)-toSec(b))<=0.03) b=qb;
+    return { b, db:d, t:toSec(b), d:Math.max(toSec(b+d)-toSec(b),0.06), p, v };
+  }).sort((x,y)=>x.t-y.t || x.p-y.p);
+
+  let mel = mk(song.melody||[]);
+  const backing = mk(song.backing||[]);
+
+  // chords arpeggiate bottom to top; extras beyond the cap join the backing
+  const arp=[]; let i=0;
+  while(i<mel.length){
+    let j=i; while(j<mel.length && mel[j].t-mel[i].t<0.012) j++;
+    const group=mel.slice(i,j);
+    group.slice(0,diff.chordMax).forEach((n,k)=>{ n.t+=k*0.04; n.b+=k*0.01; arp.push(n); });
+    for(const n of group.slice(diff.chordMax)) backing.push(n);
+    i=j;
+  }
+  mel=arp.sort((a,b)=>a.t-b.t);
+  backing.sort((a,b)=>a.t-b.t);
+
+  let phrase=0;
+  for(let k=0;k<mel.length;k++){
+    const n=mel[k];
+    if(k>0 && n.b-(mel[k-1].b+mel[k-1].db) > 1){ mel[k-1].phraseEnd=true; phrase++; n.phraseStart=true; }
+  }
+  if(mel.length){ mel[0].phraseStart=true; mel[mel.length-1].phraseEnd=true; }
+
+  const prio=n=>{
+    if(n.phraseStart||n.phraseEnd) return 1e9;
+    let s=0;
+    if(Math.abs(n.b%sig)<1e-6) s+=3000; else if(Math.abs(n.b%1)<1e-6) s+=2000;
+    return s+n.d*100+n.p;
+  };
+  let culled=0;
+  const cullPass=(win,cap)=>{
+    let guard=0;
+    outer: while(guard++<3000){
+      for(let a=0;a<mel.length;a++){
+        let b=a; while(b<mel.length && mel[b].t-mel[a].t<=win) b++;
+        if(b-a>cap){
+          const cand=mel.slice(a,b).filter(n=>!(n.phraseStart||n.phraseEnd));
+          if(!cand.length) continue;
+          cand.sort((x,y)=>prio(x)-prio(y));
+          mel.splice(mel.indexOf(cand[0]),1); culled++;
+          continue outer;
+        }
+      }
+      break;
+    }
+  };
+  cullPass(1, diff.burstCap);
+  cullPass(5, Math.round(diff.meanCap*5));
+
+  for(const n of mel) n.hold = n.d>0.4;
+
+  let minP=127,maxP=0;
+  for(const n of mel){ minP=Math.min(minP,n.p); maxP=Math.max(maxP,n.p); }
+  if(!mel.length){ minP=48; maxP=72; }
+
+  // segmentation with the word-share enforcement loop. Note: the spec words its
+  // threshold arithmetic as "raise = stricter"; implemented convergently
+  // (share too high -> smaller ms -> fewer words).
+  const target=diff.wordShare??0.18;
+  let thr=diff.wordThreshold??0.16, runs=null, share=0;
+  if(opts.lyricWords && opts.lyricWords.length){
+    runs=segmentLyric(mel, opts.lyricWords, diff);
+  }
+  if(!runs){
+    for(let iter=0;iter<6;iter++){
+      runs=segmentRuns(mel,diff,thr);
+      share = runs.length? runs.filter(r=>r.isWord).length/runs.length : 0;
+      if(share>target+0.10 && thr>0.05){ thr-=0.020; continue; }
+      if(share<target-0.10 && thr<0.40){ thr+=0.020; continue; }
+      break;
+    }
+    console.log(`[chart] ${song.title} / ${diff.label||diffKey}: ${runs.length} runs, `
+      +`${(share*100).toFixed(0)}% words, threshold ${(thr*1000)|0}ms`);
+  } else {
+    share = runs.length? runs.filter(r=>r.isWord).length/runs.length : 0;
+  }
+
+  const setDeadlines=()=>{
+    for(let k=0;k<runs.length;k++){
+      const r=runs[k], last=r.notes[r.notes.length-1];
+      const nextT = k+1<runs.length ? runs[k+1].t : last.t+last.d+1.5;
+      r.deadlineT=Math.max(nextT-0.1, r.t+0.12*r.notes.length);
+      r.requiredWPM=(r.notes.length/5)/((r.deadlineT-r.t)/60);
+    }
+  };
+  setDeadlines();
+
+  // validation: repair word runs demanding over 140% of the tier's target WPM
+  let repaired=0;
+  for(let k=0;k<runs.length;k++){
+    const r=runs[k];
+    if(r.notes.length===1 || r.requiredWPM<=diff.targetWPM*1.4) continue;
+    repaired++;
+    if(r.notes.length>=4){
+      const half=Math.ceil(r.notes.length/2);
+      const tail={ t:r.notes[half].t, notes:r.notes.slice(half), isWord:r.notes.length-half>=3 };
+      if(r.word){ tail.word=r.word.slice(half); tail.hyphen=r.hyphen; r.word=r.word.slice(0,half); r.hyphen=true; }
+      r.notes=r.notes.slice(0,half); r.isWord=r.notes.length>=3;
+      runs.splice(k+1,0,tail);
+    } else {
+      for(const n of r.notes.slice(1)) backing.push(n);
+      backing.sort((a,b)=>a.t-b.t);
+      r.notes=[r.notes[0]]; r.isWord=false; delete r.word;
+    }
+  }
+  if(repaired) setDeadlines();
+
+  assignWords(runs, diff, song, diffKey, {pack:song.wordPack, minP, maxP});
+
+  let noteCount=0; for(const r of runs) noteCount+=r.notes.length;
+  const lastRun=runs[runs.length-1];
+  const lastN=lastRun? lastRun.notes[lastRun.notes.length-1] : {t:0,d:0};
+  const lastB=backing.length? backing[backing.length-1] : {t:0,d:0};
+  const duration=Math.max(lastN.t+lastN.d, lastB.t+lastB.d);
+  // WPM badge: honest keystrokes over the whole song
+  const meanWPM=duration>0? Math.round((noteCount/5)/(duration/60)) : 0;
+
+  return {
+    song, diffKey, diff, runs, backing,
+    minP, maxP, noteCount, culled, repaired,
+    wordShare:share, wordThreshold:thr, meanWPM,
+    duration, sig,
+    spb:60/((song.tempoMap&&song.tempoMap[0])? song.tempoMap[0][1] : (song.bpm||120)),
+  };
+}
+/* ============================================================
+   Renderer. Canvas 2D, three layers (trail highway, 1/4-res
+   additive glow, crisp HUD). Typography is the primary visual:
+   words fall, letters launch. Note-fall position is derived
+   from the audio clock every frame (d = (rt - dispTime) /
+   scrollTime), never integrated from frame deltas.
+   letterLaunch is the documented exemption: an event-triggered
+   130ms wall-clock transient driven by performance.now(), with
+   no musical meaning. Do not scale it by Game.speed.
+   ============================================================ */
+
+const easeOut = t => 1-Math.pow(1-t,3);
+const easeIn  = t => t*t*t;
+
+const R = {
+  W:0,H:0,dpr:1, hw:null,hud:null, glowCv:null,glow:null, filterOK:true,
+  hitY:0, spawnY:60, kbY:0, kbH:116, ribbonY:0, ribbonH:28,
+  rings:[], popups:[], ticks:[], launches:[], streaks:[],
+  parts:[], partCap:300,
+  ribbonGlow:new Float32Array(128),
+  downChars:new Set(), wrongFlash:{},
+  kbRows:null, drawFrom:0,
+  ladder:0, fpsBuf:[], lastLadderT:0, lastFrameT:0,
+  bloomDropUntil:0, comboPulseT:0, lastCombo:0, meanOff:0, offSum:0, offN:0,
+  punchT:0, punchBig:false,
+
+  approach(){
+    const s=Save.data.settings;
+    if(s.relaxed) return 4.5;
+    if(s.approachOverride>0) return s.approachOverride;
+    return Game.chart? Game.chart.diff.approachTime : 2.6;
+  },
+
+  init(chart){
+    const cvh=$('#cvHw'), cvu=$('#cvHud');
+    this.hw=cvh.getContext('2d'); this.hud=cvu.getContext('2d');
+    this.chart=chart;
+    this.rings=[]; this.popups=[]; this.ticks=[]; this.launches=[]; this.streaks=[];
+    this.missSegs=[]; this.brightSpans=[]; this.bandFlashT=0;
+    this.ribbonGlow.fill(0); this.downChars.clear(); this.wrongFlash={};
+    this.drawFrom=0; this.ladder=0; this.fpsBuf=[]; this.meanOff=0; this.offSum=0; this.offN=0;
+    this.parts=Array.from({length:300},()=>({active:false}));
+    this.partCap = REDUCED? 150 : 300;
+    this.filterOK = typeof this.hw.filter === 'string';
+    this.kbRows = LayoutMap.rows();
+    this.hitFlash={};
+    this.resize();
+    this.hw.fillStyle='#0A0B0F'; this.hw.fillRect(0,0,this.W,this.H);
+  },
+
+  resize(){
+    const cvh=$('#cvHw'), cvu=$('#cvHud');
+    this.W=innerWidth; this.H=innerHeight;
+    this.dpr=Math.min(devicePixelRatio||1,2);
+    cvh.width=this.W; cvh.height=this.H;
+    cvu.width=this.W*this.dpr; cvu.height=this.H*this.dpr;
+    this.hud.setTransform(this.dpr,0,0,this.dpr,0,0);
+    const gs = this.ladder>=1 ? 6 : 4;
+    this.glowCv=document.createElement('canvas');
+    this.glowCv.width=Math.ceil(this.W/gs); this.glowCv.height=Math.ceil(this.H/gs);
+    this.glow=this.glowCv.getContext('2d'); this.glowScale=1/gs;
+    this.kbH=clamp(this.H*0.15,96,124); this.kbY=this.H-this.kbH;
+    this.ribbonY=this.kbY-this.ribbonH-6; this.hitY=this.ribbonY-46;
+    this._buildKbMap();
+  },
+
+  // every run falls in the COLUMN of its first letter's key: eye and finger
+  // converge on the same spot, and the letter lands on the key that plays it
+  _buildKbMap(){
+    const rows=this.kbRows||LAYOUTS.qwerty;
+    const kw=Math.min(46,this.W*0.8/10.5), kh=(this.kbH-30)/3, y0=this.kbY+6;
+    this.kbMap={}; this._kbGeom={kw,kh,y0};
+    rows.forEach((row,r)=>{
+      const rowW=row.length*(kw+3)-3;
+      let x=(this.W-rowW)/2 + (r===1?kw*0.18:r===2?kw*0.5:0);
+      for(const ch of row){ this.kbMap[ch]={x:x+kw/2, y:y0+r*(kh+4), row:r}; x+=kw+3; }
+    });
+  },
+  runX(run){
+    const first=((run.word&&run.word[0])||'f').toLowerCase();
+    const k=this.kbMap&&this.kbMap[first];
+    return k? k.x : this.W/2;
+  },
+  yAt(d){ return this.hitY-d*(this.hitY-this.spawnY); },
+  pitchX(p){
+    const ch=this.chart, lo=ch.minP-2, hi=ch.maxP+2;
+    return this.W*0.1 + clamp((p-lo)/Math.max(hi-lo,1),0,1)*this.W*0.8;
+  },
+  // per-letter hand colouring: left cooler, right warmer
+  letterRGB(baseIdx, ch){
+    const base=LANE_COLORS[baseIdx%LANE_COLORS.length];
+    const c=ch.toLowerCase();
+    return KB_LEFT.has(c)? mixHex(base,'#38BDF8',0.08) : mixHex(base,'#FB7185',0.08);
+  },
+
+  /* -------- events from the Game -------- */
+  onFirstKey(run, judgement){
+    const x=run._x??this.runX(run);
+    this.rings.push({x,t0:performance.now(),color:'#FBBF24',perfect:judgement==='perfect'});
+    if(judgement==='perfect') this.bandFlashT=performance.now();
+    this.popup(x, judgement.toUpperCase(),
+      judgement==='perfect'?'#FFFFFF':judgement==='great'?'#FBBF24':'rgba(200,205,220,.75)');
+    this.punchT=performance.now(); this.punchBig=judgement==='perfect';
+  },
+  onWrong(run, ch){ run.shakeT=performance.now(); this.wrongFlash[ch]=performance.now(); },
+  onOverhit(){ this.popup(this.W/2,'OOPS','rgba(251,113,133,.6)'); },
+  onGrace(run){
+    const x=run._x??this.runX(run);
+    this.popup(x,'LATE','rgba(150,155,170,.8)');
+    this.spawnParts('miss',x,this.hitY,[120,124,138]);
+  },
+  onMissRun(run){
+    const x=run._x??this.runX(run);
+    this.missSegs.push({x, w:run._w||70, t0:performance.now()});
+    this.popup(x,'MISS','#FB7185');
+    this.spawnParts('miss',x,this.hitY,[120,124,138]);
+  },
+  onTempo(run){ this.popup(run._x??this.runX(run),'IN TEMPO','#FBBF24'); },
+  onClean(run, txt){
+    const x=run? (run._x??this.runX(run)) : this.W/2;
+    this.popup(x, txt||'CLEAN','#FFFFFF');
+  },
+  addTick(off){
+    this.ticks.push({off,t0:performance.now()});
+    this.offSum+=off; this.offN++; this.meanOff=this.offSum/this.offN;
+  },
+  popup(x,text,color){
+    if(this.popups.length>=8) this.popups.shift();
+    // letters share columns now: stack near-simultaneous popups vertically
+    const near=this.popups.filter(p=>Math.abs(p.x-x)<50 && performance.now()-p.t0<350).length;
+    this.popups.push({x,text,color,t0:performance.now(),yo:near*20});
+  },
+  charDown(ch){ this.downChars.add(ch); },
+  charUp(ch){ this.downChars.delete(ch); },
+  comboBreakVis(){
+    if(!REDUCED){ const g=$('#game'); g.classList.remove('shake'); void g.offsetWidth; g.classList.add('shake'); }
+    $('#vignette').style.opacity=0;
+    const d=$('#dimmer'); d.style.opacity=0.25; setTimeout(()=>d.style.opacity=0,90);
+    this.bloomDropUntil=performance.now()+400;
+  },
+
+  // the signature: the typed letter detaches, dives to the hit line, and its
+  // key on the keyboard lights up in the same colour. The letter lands home.
+  letterLaunch(run, i){
+    const lay=run._layout;
+    const x = lay? lay.xs[i] : (run._x??this.runX(run));
+    const y = lay? lay.y : this.yAt(0.3);
+    const size = lay? lay.size : 40;
+    const n=run.notes[i];
+    const rgb=this.letterRGB(run.idx, run.word[i]);
+    this.hitFlash[run.word[i].toLowerCase()]={t:performance.now(), rgb};
+    this.launches.push({
+      ch:run.word[i], x, y0:y, size, rgb,
+      t0:performance.now(), p:n.p, dur:Math.max(n.rd,0.3),
+    });
+  },
+
+  spawnParts(kind,x,y,rgb){
+    let n=kind==='perfect'?16:kind==='hit'?10:6;
+    if(REDUCED||this.ladder>=2) n=Math.ceil(n/2);
+    let spawned=0;
+    for(const p of this.parts){
+      if(spawned>=n) break; if(p.active) continue;
+      p.active=true; p.x=x; p.y=y; p.age=0; p.rgb=rgb; p.kind=kind;
+      if(kind==='miss'){ p.vx=(Math.random()-.5)*40; p.vy=30+Math.random()*40; p.g=300; p.life=.5; p.size=2.5; p.white=false; }
+      else if(kind==='ember'){ p.vx=(Math.random()-.5)*18; p.vy=-30-Math.random()*20; p.g=-8; p.life=1.2; p.size=2; p.white=false; }
+      else { const a=Math.random()*Math.PI*2, v=60+Math.random()*140;
+        p.vx=Math.cos(a)*v; p.vy=Math.sin(a)*v-30; p.g=140; p.life=.4; p.size=kind==='perfect'?3.4:2.8;
+        p.white = kind==='perfect' && Math.random()<.6; }
+      spawned++;
+    }
+    if(kind==='perfect') for(let i=0;i<4;i++) this.spawnParts('ember',x+(Math.random()-.5)*20,y,rgb);
+  },
+
+  /* -------- the frame -------- */
+  frame(){
+    const now=performance.now(), dt=this.lastFrameT? Math.min((now-this.lastFrameT)/1000,0.1):0.016;
+    this.lastFrameT=now;
+    this.fpsBuf.push(dt); if(this.fpsBuf.length>60) this.fpsBuf.shift();
+    const avg=this.fpsBuf.reduce((a,b)=>a+b,0)/this.fpsBuf.length;
+    if(this.fpsBuf.length>=60 && 1/avg<50 && this.ladder<5 && now-this.lastLadderT>2000){
+      this.ladder++; this.lastLadderT=now;
+      if(this.ladder===1) this.resize();
+      Toast.show('Reduced effects to keep timing accurate.',{once:true});
+    }
+    const disp=Game.dispTime(), hw=this.hw, g=this.glow, scrollT=this.approach();
+    const combo=Game.combo;
+    if(combo!==this.lastCombo){ this.comboPulseT=now; this.lastCombo=combo; }
+
+    if(this.ladder>=5){ hw.fillStyle='#0A0B0F'; hw.fillRect(0,0,this.W,this.H); }
+    else { hw.fillStyle='rgba(8,9,13,0.32)'; hw.fillRect(0,0,this.W,this.H); }
+
+    if(!REDUCED){
+      const e=AE.bandLow()*0.12;
+      if(e>0.01){ const bg=hw.createRadialGradient(this.W/2,this.spawnY,10,this.W/2,this.spawnY,this.W*0.5);
+        bg.addColorStop(0,`rgba(56,120,150,${e})`); bg.addColorStop(1,'rgba(0,0,0,0)');
+        hw.fillStyle=bg; hw.fillRect(0,0,this.W,this.H*0.6); }
+      if(combo>=20){
+        hw.save(); hw.translate(this.W/2,this.spawnY); hw.rotate(now/9000);
+        hw.strokeStyle='rgba(251,191,36,0.04)'; hw.lineWidth=26;
+        for(let i=0;i<6;i++){ hw.rotate(Math.PI/3); hw.beginPath(); hw.moveTo(0,60); hw.lineTo(0,this.H*0.5); hw.stroke(); }
+        hw.restore();
+      }
+    }
+
+    g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,this.glowCv.width,this.glowCv.height);
+    g.setTransform(this.glowScale,0,0,this.glowScale,0,0);
+
+    // THE HIT ZONE: a band whose height IS the Good window projected into screen
+    // space, so it resizes with approach time and strictness automatically.
+    const goodW=Game.win.letter.good;
+    const bandH=Math.max(goodW/scrollT*(this.hitY-this.spawnY),8);
+    const beatIdx=Math.floor(disp/this.chart.spb);
+    const barBeat=((beatIdx%this.chart.sig)+this.chart.sig)%this.chart.sig===0;
+    const beatPhase=((disp/this.chart.spb)%1+1)%1, beatEnv=Math.exp(-beatPhase*5);
+    let punch=0;
+    if(this.punchT && now-this.punchT<50) punch=(this.punchBig?0.10:0.06)*(1-(now-this.punchT)/50);
+    const baseA=0.55+(barBeat?0.20:0.12)*beatEnv+punch*2;   // the band shows the beat
+    const warm=barBeat?'255,214,130':'251,191,36';
+    const bx=this.W*0.08, bw=this.W*0.84;
+    hw.save(); hw.globalCompositeOperation='lighter';
+    const bg=hw.createLinearGradient(0,this.hitY-bandH,0,this.hitY+bandH);
+    bg.addColorStop(0,`rgba(${warm},${0.06*baseA})`);
+    bg.addColorStop(0.5,`rgba(${warm},${0.14*baseA})`);
+    bg.addColorStop(1,`rgba(${warm},${0.06*baseA})`);
+    hw.fillStyle=bg; hw.fillRect(bx,this.hitY-bandH,bw,bandH*2);
+    // the zone lights up where a typable word is, not across the full width
+    hw.fillStyle=`rgba(${warm},${0.09*baseA})`;
+    for(const s of this.brightSpans) hw.fillRect(s.x-s.w/2-8,this.hitY-bandH,s.w+16,bandH*2);
+    hw.restore();
+    hw.fillStyle='rgba(251,191,36,0.25)';                    // arriving / expiring edges
+    hw.fillRect(bx,this.hitY-bandH,bw,1);
+    hw.fillRect(bx,this.hitY+bandH,bw,1);
+    const pg=hw.createLinearGradient(0,this.hitY-30,0,this.hitY+30);
+    pg.addColorStop(0,'rgba(251,191,36,0)'); pg.addColorStop(0.5,`rgba(255,240,200,${0.45*baseA})`); pg.addColorStop(1,'rgba(251,191,36,0)');
+    hw.fillStyle=pg; hw.fillRect(bx,this.hitY-30,bw,60);
+    hw.save(); hw.translate(0,this.hitY); hw.scale(1,1+punch); hw.translate(0,-this.hitY);
+    hw.fillStyle=`rgba(255,240,200,${0.95*baseA})`; hw.fillRect(bx,this.hitY-1.5,bw,3);   // the perfect line
+    hw.restore();
+    if(now-this.bandFlashT<35){ hw.fillStyle='rgba(255,255,255,0.45)'; hw.fillRect(bx,this.hitY-bandH,bw,bandH*2); }
+    this.missSegs=this.missSegs.filter(m=>{
+      const u=(now-m.t0)/400; if(u>=1) return false;
+      hw.fillStyle=`rgba(251,113,133,${0.8*(1-u)})`;
+      hw.fillRect(m.x-m.w/2,this.hitY-1.5,m.w,3);
+      return true;
+    });
+    g.fillStyle=`rgba(251,191,36,${0.5*baseA})`;
+    g.fillRect(bx,this.hitY-5,bw,10);
+
+    this._drawWords(disp,scrollT,now);
+    this._drawLaunches(now,g);
+    this._drawFx(now,g,hw);
+    this._drawParts(dt,g);
+    this._drawRibbon(dt,g,hw);
+
+    if(this.ladder<4){
+      let a=lerp(0.35,0.75,clamp(combo/30,0,1));
+      if(now<this.bloomDropUntil) a=0.18;
+      hw.save(); hw.globalCompositeOperation='lighter'; hw.globalAlpha=a;
+      if(this.filterOK) hw.filter='blur(8px)';
+      else { const t=this.glow; t.save(); t.setTransform(1,0,0,1,0,0); t.globalAlpha=0.25;
+        for(const [ox,oy] of [[1,0],[-1,0],[0,1],[0,-1]]) t.drawImage(this.glowCv,ox,oy); t.restore(); }
+      hw.drawImage(this.glowCv,0,0,this.W,this.H);
+      hw.restore();
+    }
+
+    this._drawHud(disp,now,dt,combo);
+    $('#vignette').style.opacity=(clamp(combo/30,0,1)*0.35).toFixed(3);
+  },
+
+  _drawWords(disp,scrollT,now){
+    const hw=this.hw, g=this.glow, runs=Game.runs, jt=Game.judgeTime();
+    while(this.drawFrom<runs.length){
+      const r=runs[this.drawFrom];
+      const gone = r.done && (disp-r.rt > ((r.judged==='miss'||r.graced)?1.2:0.5));
+      if(gone) this.drawFrom++; else break;
+    }
+    const locked=Game.activeRun;
+    const spans=[]; let focusRun=null;
+    for(let i=this.drawFrom;i<runs.length;i++){
+      const run=runs[i]; run.idx=i;
+      if(run.rt>disp+scrollT+0.5) break;
+      const dead=run.done && (run.judged==='miss'||run.graced);
+      if(run.done && !dead) continue;              // completed words vanish into the launch
+      const w=Game.winOf(run);
+      const typable=!run.done && jt>run.rt-w.good-0.06;   // QUEUED -> TYPABLE -> DEAD
+      let d=(run.rt-disp)/scrollT;
+      const spawnAge=disp-(run.rt-scrollT);
+      const dc=clamp(d,0,1);
+      const y=this.yAt(d);                          // no waiting at the line: it keeps falling
+      if(y>this.ribbonY-8){ continue; }
+      let size=lerp(64,18,dc)*clamp(this.W/900,0.68,1);
+      if(typable) size*=1.06;
+      const order=i-Game.runPtr;
+      let alpha=(1-0.55*dc)*clamp(spawnAge/0.2,0,1)
+               *(order<=0?1: order===1?0.55: order===2?0.30:0.18);
+      if(dead) alpha=0.3*clamp(1-(disp-run.rt)/1.0,0,1);
+      else if(!typable) alpha*=0.45;                // QUEUED reads dim at a glance
+      if(locked && run!==locked && !dead) alpha*=0.45;
+      if(run.flickerT && now-run.flickerT<160) alpha=Math.min(alpha*1.8+0.25,1);  // "not yet"
+      if(alpha<=0.01) continue;
+      let shake=(run.shakeT && now-run.shakeT<90)? Math.sin((now-run.shakeT)/6)*3 : 0;
+
+      hw.save();
+      hw.font=`600 ${size}px -apple-system,system-ui,sans-serif`;
+      const disp2=run.word+(run.hyphen?'-':'');
+      const widths=[...disp2].map(ch=>hw.measureText(ch).width);
+      const tracking=size*0.04;
+      const total=widths.reduce((a,b)=>a+b,0)+tracking*(disp2.length-1);
+      // anchor the FIRST letter over its own key; the word extends rightward
+      let lx=this.runX(run)-widths[0]/2;
+      lx=clamp(lx, 8, this.W-8-total);
+      const x=run._x=lx+widths[0]/2;      // the finger column: guides and effects aim here
+      run._cx=lx+total/2;
+      lx+=shake;
+      const isActive=run===locked;
+      const showCaret=isActive || (typable && !locked && run===runs[Game.runPtr]);
+      const xs=[]; const caret=isActive? Game.caret : 0;
+      for(let k=0;k<disp2.length;k++){
+        const ch=disp2[k]; xs.push(lx+widths[k]/2);
+        const isHyphen=k>=run.word.length;
+        const typed=isActive && k<caret;
+        const isNext=isActive && k===caret;
+        const rgb=this.letterRGB(i,ch==='-'?'a':ch);
+        if(dead){ hw.fillStyle=`rgba(140,145,160,${alpha})`; }
+        else if(isHyphen){ hw.fillStyle=`rgba(150,155,170,${0.5*alpha})`; }
+        else if(typed){ hw.fillStyle=`rgba(160,164,178,${0.25*alpha})`; }
+        else if(isNext){
+          const pu=0.7+0.3*Math.sin(now/110);
+          hw.fillStyle=rgbCss(lerp(rgb[0],255,.6),lerp(rgb[1],255,.6),lerp(rgb[2],255,.6),alpha);
+          g.fillStyle=rgbCss(...rgb,0.7*alpha*pu);
+          g.fillRect(lx-2,y-size*0.8,widths[k]+4,size);
+        } else hw.fillStyle=rgbCss(...rgb,alpha);
+        hw.fillText(ch,lx,y);
+        lx+=widths[k]+tracking;
+      }
+      run._layout={xs, y:y-size*0.35, size};
+      run._w=total;
+      if(typable) spans.push({x:run._cx, w:total});
+      if(!focusRun && typable) focusRun=run;
+      if(showCaret){
+        const cx = caret<xs.length? xs[caret]-widths[Math.min(caret,widths.length-1)]/2-tracking/2 : lx;
+        hw.fillStyle=`rgba(255,255,255,${0.85*alpha})`;
+        hw.fillRect(cx-1,y-size*0.85,2,size*0.95);
+        hw.fillStyle=`rgba(255,255,255,${0.7*alpha})`;
+        hw.fillRect(run._cx-total/2,y+size*0.18,total*clamp(caret/run.len,0,1),2);
+        hw.fillStyle='rgba(255,255,255,0.12)';
+        hw.fillRect(run._cx-total/2,y+size*0.18,total,1);
+      }
+      if(!dead){
+        g.globalAlpha=alpha*(1-dc)*(1-dc)*0.5;
+        g.font=`600 ${size}px -apple-system,system-ui,sans-serif`;
+        g.fillStyle=rgbCss(...this.letterRGB(i,run.word[0]),0.8);
+        g.fillText(run.word,run._cx-total/2,y);
+        g.globalAlpha=1;
+      }
+      hw.restore();
+    }
+    this.brightSpans=spans;
+    // landing guide: one faint column from the focus word, through the perfect
+    // line, down to the key that plays it. Eye, line, finger: one place.
+    const fr=locked||focusRun;
+    if(fr && !fr.done && fr._x!=null && fr._layout){
+      hw.lineWidth=1;
+      if(fr._layout.y<this.hitY-10){
+        hw.strokeStyle='rgba(255,255,255,0.15)';
+        hw.beginPath(); hw.moveTo(fr._x,fr._layout.y+fr._layout.size*0.5); hw.lineTo(fr._x,this.hitY-3); hw.stroke();
+      }
+      hw.strokeStyle='rgba(255,255,255,0.08)';
+      hw.beginPath(); hw.moveTo(fr._x,this.hitY+4); hw.lineTo(fr._x,this.ribbonY-2); hw.stroke();
+    }
+  },
+
+  _drawLaunches(now,g){
+    const hw=this.hw;
+    this.launches=this.launches.filter(L=>{
+      const u=(now-L.t0)/130;                 // wall clock, deliberately not Game.speed scaled
+      if(u>=1){
+        this.spawnParts('hit',L.x,this.hitY,L.rgb);
+        this.streaks.push({x:L.x,tx:this.pitchX(L.p),t0:now});
+        this.ribbonGlow[L.p]=1; L.done=true;
+        return false;
+      }
+      const y=lerp(L.y0,this.hitY,easeIn(u));
+      const s=L.size*lerp(1,0.5,u);
+      const bright=lerp(0.7,1,u);
+      hw.save();
+      hw.font=`700 ${s}px -apple-system,system-ui,sans-serif`;
+      hw.textAlign='center';
+      hw.fillStyle=rgbCss(lerp(L.rgb[0],255,bright*0.7),lerp(L.rgb[1],255,bright*0.7),lerp(L.rgb[2],255,bright*0.7));
+      hw.fillText(L.ch,L.x,y);
+      hw.restore();
+      g.font=`700 ${s}px -apple-system,system-ui,sans-serif`;
+      g.textAlign='center';
+      g.fillStyle=rgbCss(...L.rgb,0.9);
+      g.fillText(L.ch,L.x,y);
+      g.textAlign='left';
+      return true;
+    });
+    this.streaks=this.streaks.filter(s=>{
+      const u=(now-s.t0)/160; if(u>=1) return false;
+      const x=lerp(s.x,s.tx,easeOut(u));
+      g.strokeStyle=`rgba(255,230,170,${0.7*(1-u)})`;
+      g.lineWidth=3;
+      g.beginPath(); g.moveTo(s.x,this.hitY); g.lineTo(x,lerp(this.hitY,this.ribbonY,easeOut(u))); g.stroke();
+      return true;
+    });
+  },
+
+  _drawFx(now,g,hw){
+    this.rings=this.rings.filter(r=>{
+      const u=(now-r.t0)/220; if(u>=1) return false;
+      const rad=90*easeOut(u), a=1-u, lw=4*(1-u)+0.5;
+      hw.save(); hw.globalCompositeOperation='lighter'; hw.lineWidth=lw;
+      if(r.perfect){
+        hw.globalAlpha=a*0.8;
+        for(const [c,ox] of [['#FF0000',-2],['#00FF00',0],['#0000FF',2]]){
+          hw.strokeStyle=c; hw.beginPath(); hw.arc(r.x+ox,this.hitY,rad,0,7); hw.stroke(); }
+        hw.globalAlpha=a; hw.strokeStyle='#FFFFFF'; hw.beginPath(); hw.arc(r.x,this.hitY,rad*0.55,0,7); hw.stroke();
+      } else {
+        hw.globalAlpha=a; hw.strokeStyle=r.color; hw.beginPath(); hw.arc(r.x,this.hitY,rad,0,7); hw.stroke();
+      }
+      hw.restore();
+      g.globalAlpha=a*0.6; g.strokeStyle=r.perfect?'#fff':r.color; g.lineWidth=lw*2;
+      g.beginPath(); g.arc(r.x,this.hitY,rad,0,7); g.stroke(); g.globalAlpha=1;
+      return true;
+    });
+  },
+
+  _drawParts(dt,g){
+    let active=0;
+    for(const p of this.parts){
+      if(!p.active) continue;
+      if(++active>this.partCap || (this.ladder>=2 && active>150)){ p.active=false; continue; }
+      p.age+=dt; if(p.age>=p.life){ p.active=false; continue; }
+      p.vy+=p.g*dt; p.x+=p.vx*dt; p.y+=p.vy*dt;
+      const u=p.age/p.life;
+      g.fillStyle = p.white? `rgba(255,255,255,${1-u})` : rgbCss(...p.rgb,1-u);
+      g.fillRect(p.x-p.size,p.y-p.size,p.size*2,p.size*2);
+    }
+  },
+
+  _drawRibbon(dt,g,hw){
+    const y=this.ribbonY, h=this.ribbonH;
+    hw.fillStyle='#10131C'; hw.fillRect(0,y,this.W,h);
+    const gr=hw.createLinearGradient(0,y,this.W,y);
+    gr.addColorStop(0,'rgba(56,189,248,0.06)'); gr.addColorStop(1,'rgba(251,113,133,0.06)');
+    hw.fillStyle=gr; hw.fillRect(0,y,this.W,h);
+    hw.strokeStyle='rgba(255,255,255,0.07)'; hw.strokeRect(0.5,y+0.5,this.W-1,h-1);
+    const held=Game.hold? Game.hold.note.p : -1;
+    for(let p=0;p<128;p++){
+      if(p===held) this.ribbonGlow[p]=1;
+      else if(this.ribbonGlow[p]>0) this.ribbonGlow[p]=Math.max(0,this.ribbonGlow[p]-dt/0.9);
+      const v=this.ribbonGlow[p]; if(v<=0.01) continue;
+      const x=this.pitchX(p);
+      hw.fillStyle=`rgba(255,230,170,${0.85*v})`;
+      hw.fillRect(x-2,y+2,4,h-4);
+      g.fillStyle=`rgba(255,210,120,${0.8*v})`;
+      g.fillRect(x-3,y,6,h);
+    }
+  },
+
+  _drawHud(disp,now,dt,combo){
+    const c=this.hud, ch=this.chart;
+    c.clearRect(0,0,this.W,this.H);
+    this._drawQwerty(c,now);
+
+    c.textAlign='right'; c.fillStyle='#E8EAF2'; c.font='600 22px -apple-system,system-ui,sans-serif';
+    c.fillText(Game.score.toLocaleString(), this.W-18, 34);
+    c.textAlign='left'; c.fillStyle='#9AA1B5'; c.font='500 14px -apple-system,system-ui,sans-serif';
+    c.fillText(Game.accuracy().toFixed(1)+'%', 18, 32);
+    const wpm=Game.wpm();
+    if(wpm>0){ c.fillStyle='#5A6072'; c.fillText(Math.round(wpm)+' wpm', 18, 50); }
+    c.fillStyle='#5A6072'; c.font='500 12px -apple-system,system-ui,sans-serif';
+    c.fillText(ch.song.title + (Game.speed!==1? `  ${Math.round(Game.speed*100)}%`:''), 18, wpm>0?68:50);
+    const prog=clamp(disp/(ch.duration/Game.speed),0,1);
+    c.fillStyle='rgba(255,255,255,.08)'; c.fillRect(this.W/2-110,20,220,3);
+    c.fillStyle='#FBBF24'; c.fillRect(this.W/2-110,20,220*prog,3);
+    if(combo>1){
+      const pu=clamp((now-this.comboPulseT)/120,0,1), sc=lerp(1.25,1,easeOut(pu));
+      c.save(); c.translate(this.W/2,86); c.scale(sc,sc);
+      c.textAlign='center'; c.fillStyle=combo>=30?'#FBBF24':'#E8EAF2';
+      c.font='800 44px -apple-system,system-ui,sans-serif'; c.fillText(combo,0,0);
+      c.font='600 12px -apple-system,system-ui,sans-serif'; c.fillStyle='#9AA1B5'; c.fillText('COMBO',0,18);
+      c.restore();
+    }
+    if(Game.mult>1){ c.textAlign='right'; c.fillStyle='#FBBF24'; c.font='700 16px -apple-system,system-ui,sans-serif';
+      c.fillText('x'+Game.mult, this.W-18, 56); }
+    if(Game.pStreak>=2){   // being on the beat gets its own metric
+      c.textAlign='center'; c.fillStyle='#FBBF24'; c.font='700 13px -apple-system,system-ui,sans-serif';
+      c.fillText(`PERFECT ${Game.pStreak}`, this.W/2, 116);
+    }
+    if(Game.debug){
+      c.textAlign='left'; c.font='11px ui-monospace,Menlo,monospace'; c.fillStyle='#A3E635';
+      const jt=Game.judgeTime();
+      const L=[`jt ${jt.toFixed(3)}  runPtr ${Game.runPtr}`,
+        `active ${Game.activeRun? '"'+Game.activeRun.word+'" caret '+Game.caret : 'none'}`];
+      for(let i=Game.runPtr;i<Math.min(Game.runPtr+3,Game.runs.length);i++){
+        const r=Game.runs[i], w=Game.winOf(r);
+        const st=r.done? (r.judged==='miss'?'DEAD':'done') : jt>r.rt-w.good-0.06? 'TYPABLE':'QUEUED';
+        L.push(`#${i} "${r.word}" rt ${r.rt.toFixed(2)} win [${(r.rt-w.good-0.06).toFixed(2)}..${(r.rt+w.good).toFixed(2)}] ${st}`);
+      }
+      L.forEach((s,i)=>c.fillText(s,14,136+i*14));
+    }
+
+    c.textAlign='center';
+    this.popups=this.popups.filter(p=>{
+      const age=now-p.t0; if(age>500) return false;
+      const u=age/500, sc=age<120? lerp(1.4,1,age/120):1;
+      const y=this.hitY-40-(p.yo||0)-30*easeOut(u);
+      c.save(); c.globalAlpha=1-u; c.translate(p.x,y); c.scale(sc,sc);
+      c.fillStyle=p.color; c.font='800 17px -apple-system,system-ui,sans-serif';
+      c.fillText(p.text,0,0); c.restore();
+      return true;
+    });
+
+    // first-keystroke timing meter
+    const mw=200, mx=this.W/2-mw/2, my=this.hitY+24;
+    c.fillStyle='rgba(255,255,255,.07)'; c.fillRect(mx,my,mw,4);
+    c.fillStyle='rgba(255,255,255,.25)'; c.fillRect(this.W/2-1,my-2,2,8);
+    this.ticks=this.ticks.filter(t=>{
+      const u=(now-t.t0)/2000; if(u>=1) return false;
+      const x=this.W/2+clamp(t.off/0.14,-1,1)*mw/2;
+      c.fillStyle=`rgba(251,191,36,${0.8*(1-u)})`; c.fillRect(x-1,my,2,4);
+      return true;
+    });
+    if(this.offN>2){ const x=this.W/2+clamp(this.meanOff/0.14,-1,1)*mw/2;
+      c.fillStyle='#38BDF8'; c.beginPath(); c.moveTo(x,my-3); c.lineTo(x-3,my-8); c.lineTo(x+3,my-8); c.fill(); }
+
+    const cd=Game.countdown();
+    if(cd!=null){
+      c.textAlign='center'; c.fillStyle='#E8EAF2'; c.font='800 90px -apple-system,system-ui,sans-serif';
+      c.globalAlpha=0.9; c.fillText(cd>0? Math.ceil(cd):'', this.W/2, this.H*0.42); c.globalAlpha=1;
+    }
+    if(Game.captions){
+      let txt=null; for(const cap of Game.captions) if(disp>=cap.rt) txt=cap.t;
+      if(txt){ c.textAlign='center'; c.font='500 17px -apple-system,system-ui,sans-serif';
+        c.fillStyle='rgba(232,234,242,.9)'; c.fillText(txt, this.W/2, this.hitY-150); }
+    }
+    if(Game.state==='ended'){
+      c.textAlign='center'; c.fillStyle='rgba(232,234,242,.8)';
+      c.font='700 28px -apple-system,system-ui,sans-serif';
+      c.fillText('Song complete', this.W/2, this.H*0.4);
+    }
+  },
+
+  _drawQwerty(c,now){
+    this._buildKbMap();   // 26 entries, cheap; keeps painted keys and fall columns in lockstep
+    const {kw,kh,y0}=this._kbGeom;
+    // the keyboard shows the whole remaining path of the active word:
+    // next letter bright, the one after at 40%, the rest as a faint trail
+    const need={}; let needColor=[251,191,36];
+    const run=Game.activeRun;
+    if(run){
+      for(let k=Game.caret;k<run.len;k++){
+        const ch=run.word[k].toLowerCase();
+        const lvl = k===Game.caret? 1 : k===Game.caret+1? 0.4 : 0.14;
+        if(need[ch]==null||need[ch]<lvl) need[ch]=lvl;
+      }
+      needColor=this.letterRGB(run.idx, run.word[Game.caret]||'a');
+    } else {
+      const r=Game.runs[Game.runPtr];
+      if(r && !r.done){
+        need[r.word[0].toLowerCase()]=1;
+        if(r.word[1]) need[r.word[1].toLowerCase()]=0.4;
+        needColor=this.letterRGB(r.idx??Game.runPtr, r.word[0]);
+      }
+    }
+    const rows=this.kbRows||LAYOUTS.qwerty;
+    rows.forEach((row,r)=>{
+      for(const ch of row){
+        const k=this.kbMap[ch]; if(!k) continue;
+        const x=k.x-kw/2, y=k.y;
+        const down=this.downChars.has(ch);
+        const wrong=this.wrongFlash[ch] && now-this.wrongFlash[ch]<120;
+        const hf=this.hitFlash[ch];
+        const hit=(hf && now-hf.t<300)? 1-(now-hf.t)/300 : 0;
+        const dy=down?3:0;
+        c.fillStyle = wrong? 'rgba(251,113,133,0.75)' : down? '#2A2F42' : '#171B28';
+        c.fillRect(x,y+dy,kw,kh-dy);
+        if(hit>0){ c.fillStyle=rgbCss(...hf.rgb,0.45*hit); c.fillRect(x,y+dy,kw,kh-dy); }
+        c.strokeStyle='rgba(255,255,255,0.08)'; c.strokeRect(x+0.5,y+dy+0.5,kw-1,kh-dy-1);
+        const lvl=need[ch];
+        if(lvl===1){
+          const pu=0.5+0.5*Math.sin(now/110);
+          c.fillStyle=rgbCss(...needColor,0.25+0.35*pu);
+          c.fillRect(x,y+dy,kw,kh-dy);
+          c.strokeStyle=rgbCss(...needColor,0.9); c.strokeRect(x+0.5,y+dy+0.5,kw-1,kh-dy-1);
+        } else if(lvl){
+          c.fillStyle=rgbCss(...needColor,0.14*lvl/0.4);
+          c.fillRect(x,y+dy,kw,kh-dy);
+        }
+        c.fillStyle = lvl===1? '#FFFFFF' : 'rgba(200,205,220,0.75)';
+        c.font='600 13px -apple-system,system-ui,sans-serif'; c.textAlign='center';
+        c.fillText(ch, k.x, y+dy+kh/2+4);
+        if(r===1 && (ch===row[3]||ch===row[6])){   // home-row nubs
+          c.fillStyle='rgba(255,255,255,0.35)';
+          c.fillRect(k.x-3,y+dy+kh-5,6,2);
+        }
+      }
+    });
+    // slim spacebar, cosmetic
+    const sw=kw*5, sx=(this.W-sw)/2, sy=y0+3*(kh+4);
+    c.fillStyle='#12151f'; c.fillRect(sx,sy,sw,8);
+    c.strokeStyle='rgba(255,255,255,0.06)'; c.strokeRect(sx+0.5,sy+0.5,sw-1,7);
+  },
+};
+addEventListener('resize',()=>{ if(!$('#game').hidden && R.chart) R.resize(); });
+/* ============================================================
+   Game: transport, scheduler, and the typing judge. All musical
+   timing still hangs off AudioContext.currentTime. Only the
+   FIRST keystroke of a word is judged against the clock; every
+   later letter is untimed and fires on press (rubato over a
+   gridded backing). LETTER IS NOT PITCH: notes fire n.p.
+   ============================================================ */
+
+const Game = {
+  state:'idle', chart:null, diffKey:'medium', speed:1, tutorial:false,
+  runs:[], backing:[], runPtr:0, activeRun:null, caret:0, hold:null,
+  startCtx:0, score:0, combo:0, maxCombo:0, mult:1,
+  counts:null, offsets:[], baseSum:0, judgedRuns:0,
+  correctKeys:0, totalKeys:0, errors:0, keyErrors:null,
+  cleanStreak:0, bestStreak:0, firstKeyOffsets:[],
+  backIdx:0, schedTimer:0, schedVoices:[], captions:null,
+  resumeTarget:null, raf:0, pausedJt:0, endTimer:0, win:null,
+  heldCodes:new Set(), waitMode:false, strictMode:false,
+  missGraceUntil:-1/0, unmatchedLog:[],
+  pStreak:0, bestPStreak:0, debug:false, metroIdx:0, _metro:false,
+
+  winOf(run){ return run.len===1? this.win.letter : this.win.word; },
+  metroOn(){
+    const m=Save.data.settings.metronome;
+    return m==='on' || (m==='auto' && !this.tutorial && (this.diffKey==='easy'||this.diffKey==='medium'));
+  },
+
+  calibA(){ return (Save.data.calib.audio||0)/1000; },
+  calibV(){ return (Save.data.calib.video||0)/1000; },
+  songReal(){ return AE.now()-this.startCtx; },
+  judgeTime(){ return this.songReal()-this.calibA(); },
+  dispTime(){ return this.songReal()-this.calibA()-this.calibV(); },
+  accuracy(){ return this.judgedRuns? this.baseSum/(this.judgedRuns*100)*100 : 100; },
+  typingAcc(){ return this.totalKeys? this.correctKeys/this.totalKeys*100 : 100; },
+  wpm(){ const jt=this.judgeTime(); return jt>5? (this.correctKeys/5)/(jt/60) : 0; },
+  countdown(){
+    if(this.state!=='playing') return null;
+    const jt=this.judgeTime();
+    if(jt<0) return -jt;
+    if(this.resumeTarget!=null){ const r=this.resumeTarget-jt; if(r>0) return r; this.resumeTarget=null; }
+    return null;
+  },
+
+  start(song, diffKey, {speed=100, tutorial=false, lyrics=null, wait=false, strict=false}={}){
+    AE.ensure();
+    const opts = lyrics? {lyricWords:lyrics} : {};
+    const chart = tutorial
+      ? processChart(song, null, {label:'Tutorial', maxWordLength:5, targetWPM:99, approachTime:3.4,
+          burstCap:9, meanCap:9, chordMax:1, overhit:false, homeRow:true}, opts)
+      : processChart(song, diffKey, null, opts);
+    if(!chart.runs.length){ Toast.show('Nothing playable in that chart.'); return; }
+    this.chart=chart; this.song=song; this.diffKey=diffKey; this.tutorial=tutorial;
+    this.speed=clamp(speed,50,150)/100;
+    this.waitMode=wait; this.strictMode=strict && chart.diff.mixedCase;
+    for(const r of chart.runs){
+      r.rt=r.t/this.speed; r.done=false; r.locked=false; r.errors=0;
+      for(const n of r.notes){ n.rt=n.t/this.speed; n.rd=n.d/this.speed; }
+    }
+    // deadline: the next run's anchor minus 100ms, in REAL time, so practice
+    // speed automatically buys typing time
+    for(let i=0;i<chart.runs.length;i++){
+      const r=chart.runs[i], last=r.notes[r.notes.length-1];
+      const nextRt = i+1<chart.runs.length ? chart.runs[i+1].rt : last.rt+last.rd+1.5;
+      r.deadline=Math.max(nextRt-0.1, r.rt+0.12*r.len);
+    }
+    for(const n of chart.backing){ n.rt=n.t/this.speed; n.rd=n.d/this.speed; }
+    this.runs=chart.runs; this.backing=chart.backing;
+    this.win=windows();
+    this.captions = tutorial? TUTORIAL_CAPTIONS.map(c=>({rt:beatMapper(song)(c.b)/this.speed, t:c.t})) : null;
+    this._resetRun();
+    $('#game').hidden=false; $('#pauseMenu').hidden=true;
+    R.init(chart);
+    this._launch(-3);
+  },
+
+  _resetRun(){
+    this.score=0; this.combo=0; this.maxCombo=0; this.mult=1;
+    this.counts={perfect:0,great:0,good:0,miss:0,late:0,overhit:0};
+    this.offsets=[]; this.baseSum=0; this.judgedRuns=0;
+    this.correctKeys=0; this.totalKeys=0; this.errors=0; this.keyErrors={};
+    this.cleanStreak=0; this.bestStreak=0; this.firstKeyOffsets=[];
+    this.backIdx=0; this.schedVoices=[]; this.runPtr=0;
+    this.activeRun=null; this.caret=0; this.hold=null;
+    this.resumeTarget=null; this.heldCodes.clear();
+    this.missGraceUntil=-1/0; this.unmatchedLog=[];
+    this.pStreak=0; this.bestPStreak=0;
+    AE.setCombo(0);
+    clearTimeout(this.endTimer); this.endTimer=0;
+  },
+
+  _launch(fromJt){
+    const now=AE.now();
+    this.startCtx = now - fromJt;
+    this._metro=this.metroOn();
+    this.metroIdx=Math.max(0, Math.ceil(Math.max(fromJt,0)/(this.chart.spb/this.speed)-1e-6));
+    for(let i=0;i<3;i++){ const t=this.startCtx+fromJt+i; if(t>now-0.01 && fromJt+i<0) AE.click(Math.max(t,now+0.01), i===2); }
+    this.state='playing';
+    clearInterval(this.schedTimer);
+    this.schedTimer=setInterval(()=>this._schedule(),25);
+    cancelAnimationFrame(this.raf);
+    const loop=()=>{ if(this.state==='playing'||this.state==='ended'){ this._update(); R.frame(); this.raf=requestAnimationFrame(loop); } };
+    this.raf=requestAnimationFrame(loop);
+  },
+
+  _schedule(){
+    if(this.state!=='playing') return;
+    const horizon=this.songReal()+0.15;
+    while(this.backIdx<this.backing.length && this.backing[this.backIdx].rt<=horizon){
+      const n=this.backing[this.backIdx++];
+      const when=Math.max(this.startCtx+n.rt, AE.now()+0.005);
+      const v=AE.backingNote(n.p, n.v, when, n.rd);
+      if(v) this.schedVoices.push(v);
+    }
+    if(this._metro){
+      const spbR=this.chart.spb/this.speed, end=this.chart.duration/this.speed;
+      while(this.metroIdx*spbR<=horizon && this.metroIdx*spbR<end){
+        AE.click(Math.max(this.startCtx+this.metroIdx*spbR, AE.now()+0.005),
+          this.metroIdx%this.chart.sig===0, true);
+        this.metroIdx++;
+      }
+    }
+    if(this.schedVoices.length>40) this.schedVoices=this.schedVoices.filter(v=>!v.done);
+  },
+
+  _update(){
+    // Wait Mode: pin the playhead at each run's anchor until the word is done
+    const wr=this.runs[this.runPtr];
+    if(this.state==='playing' && this.waitMode && wr && !wr.done && this.judgeTime()>=wr.rt){
+      this.startCtx = AE.now() - (wr.rt + this.calibA());
+    }
+    const jt=this.judgeTime();
+    // HARD COMMITMENT: an unstarted run is a MISS the moment its window closes.
+    // No word ever waits at the line. Started words expire at their deadline
+    // into a grace cluster (combo survives that, not a cold miss).
+    while(this.runPtr<this.runs.length){
+      const run=this.runs[this.runPtr];
+      if(run.done){ this.runPtr++; continue; }
+      if(this.waitMode) break;
+      if(!run.locked && jt>run.rt+this.winOf(run).good){ this._missRun(run,jt); this.runPtr++; continue; }
+      if(run.locked && jt>run.deadline){ this._graceRun(run,jt); this.runPtr++; continue; }
+      break;
+    }
+    if(this.activeRun && this.activeRun.done){ this.activeRun=null; this.caret=0; }   // stale-lock safety
+    // a sustain held well past its tail releases itself cleanly
+    if(this.hold && jt>this.hold.tailRt+0.12) this._releaseHold(false,true);
+    if(this.state==='playing' && this.runPtr>=this.runs.length && jt>this.chart.duration/this.speed){
+      this.state='ended';
+      this.endTimer=setTimeout(()=>Results.show(), 2500);
+    }
+  },
+
+  /* ---------------- input ---------------- */
+  handleKey(e, down){
+    if(this.state==='idle') return false;
+    const k=e.key;
+    if(down && k==='Escape'){ if(this.state==='playing') this.pause(); else if(this.state==='paused') this.resume(); return true; }
+    if(this.state==='paused') return false;
+    if(k==='Shift'){ down? AE.pedalDown():AE.pedalUp(); return true; }
+    if(k==='Backspace'||k==='Tab') return true;    // consumed, no correction in a rhythm game
+    if(e.isComposing) return true;                  // IME active
+    if(down && k==='`'){ this.debug=!this.debug; return true; }
+    if(k.length!==1) return false;
+    if(down){
+      if(this.heldCodes.has(e.code)) return true;   // OS key repeat
+      this.heldCodes.add(e.code);
+      if(/[a-zA-Z]/.test(k)){
+        R.charDown(k.toLowerCase());
+        const lag=clamp((performance.now()-e.timeStamp)/1000,0,0.08);
+        const ch=this.chart.diff.mixedCase? k : k.toLowerCase();
+        this._press(ch, AE.now()-lag);
+      }
+    } else {
+      this.heldCodes.delete(e.code);
+      if(/[a-zA-Z]/.test(k)){ R.charUp(k.toLowerCase()); this._keyup(k); }
+    }
+    return true;
+  },
+
+  _press(ch, pressCtx){
+    if(this.state!=='playing') return;
+    const jt=pressCtx-this.startCtx-this.calibA();
+    if(this.activeRun){
+      this.totalKeys++;
+      const run=this.activeRun, expected=run.word[this.caret];
+      const ok = this.chart.diff.mixedCase ? ch===expected : ch===expected.toLowerCase();
+      if(ok) this._advance(run,false); else this._wrong(run,ch);
+      return;
+    }
+    // lock-on: match against the first letters of the next few runs
+    let cand=null;
+    for(let i=this.runPtr;i<Math.min(this.runPtr+4,this.runs.length);i++){
+      const r=this.runs[i]; if(r.done) continue;
+      const w=this.winOf(r);
+      const first=this.chart.diff.mixedCase? r.word[0] : r.word[0].toLowerCase();
+      if(first!==ch) continue;
+      if(r.rt > jt+w.good+0.06) break;     // 60ms early buffer, then it's just early
+      if(jt-r.rt > w.good) continue;       // window gone; hard commitment will miss it
+      cand=r; break;                        // time-sorted: first match is nearest the line
+    }
+    if(cand){
+      this.totalKeys++;
+      const w=this.winOf(cand);
+      let off=jt-cand.rt; if(off<-w.good) off=-w.good;   // buffered press, forgiven
+      this._lock(cand,off);
+      return;
+    }
+    // too early is not wrong: correct first letter of a QUEUED run flickers,
+    // costs nothing, and the press is not consumed
+    for(let i=this.runPtr;i<Math.min(this.runPtr+4,this.runs.length);i++){
+      const r=this.runs[i]; if(r.done) continue;
+      const first=this.chart.diff.mixedCase? r.word[0] : r.word[0].toLowerCase();
+      if(first===ch && r.rt > jt+this.winOf(r).good+0.06){ r.flickerT=performance.now(); return; }
+    }
+    this.totalKeys++;
+    this._overhit(jt,ch);
+  },
+
+  _lock(run, off){
+    this.activeRun=run; this.caret=0; run.errors=0; run.locked=true;
+    const win=this.winOf(run), a=Math.abs(off);
+    const j = a<=win.perfect?'perfect': a<=win.great?'great':'good';
+    run.judge=j; run.bright = j==='perfect';
+    run.velF = j==='perfect'?1: j==='great'?0.78:0.52;   // accuracy must be audible
+    run.base = j==='perfect'?100: j==='great'?60:25;
+    this.counts[j]++; this.judgedRuns++; this.baseSum+=run.base;
+    if(j==='perfect'){ this.pStreak++; this.bestPStreak=Math.max(this.bestPStreak,this.pStreak); }
+    else this.pStreak=0;
+    run.firstKeyJt=this.judgeTime();
+    this.offsets.push(off); this.firstKeyOffsets.push(off); R.addTick(off);
+    R.onFirstKey(run,j);
+    this._huntCheck();
+    this._advance(run,true);
+  },
+
+  _advance(run, isFirst){
+    const i=this.caret, n=run.notes[i];
+    if(isFirst && this.hold) this._releaseHold(false,false);   // next word takes over the dampers
+    this._fire(run,n);
+    run.lastKeyJt=this.judgeTime();
+    this.correctKeys++;
+    this.combo++; this.maxCombo=Math.max(this.maxCombo,this.combo);
+    this.mult = this.combo>=30?4: this.combo>=20?3: this.combo>=10?2:1;
+    AE.setCombo(this.combo);
+    this.score += (isFirst? run.base : 25)*this.mult;
+    R.letterLaunch(run,i);
+    this.caret++;
+    if(this.caret>=run.len) this._completeRun(run);
+  },
+
+  // Rhythm Assist: quantize the AUDIO only; visuals fire on the press
+  _fire(run, n){
+    const now=AE.now();
+    let when=now+0.002;
+    const mode=Save.data.settings.assist;
+    if(mode!=='off'){
+      const grid = mode==='snap'? this.chart.spb/4 : this.chart.spb/2;
+      const chartT=(now-this.startCtx-this.calibA())*this.speed;
+      const q=Math.round(chartT/grid)*grid;
+      const dev=Math.abs(chartT-q)/this.speed;
+      if(mode==='snap' || dev<=0.05)
+        when=this.startCtx+this.calibA()+q/this.speed;
+    }
+    if(when<now+0.002) when=now+0.002;    // NEVER schedule backward in time
+    const vel=(run.velF||0.8)*clamp(n.v+0.18,0.4,1);
+    const voice=AE.melodyHit(n.p, vel, n.rd, n.hold, when, run.bright);
+    if(n.hold) this.hold={note:n, voice, key:run.word[run.len-1], tailRt:n.rt+n.rd};
+  },
+
+  _wrong(run, ch){
+    // never breaks the word, the combo, or the song (Expert Strict aside)
+    this.errors++; run.errors++;
+    this.keyErrors[ch.toLowerCase()]=(this.keyErrors[ch.toLowerCase()]||0)+1;
+    const n=run.notes[Math.min(this.caret,run.len-1)];
+    AE.piano(n.p, 0.25, AE.now(), AE.mutedLP, {gainScale:0.9, dur:0.3});
+    R.onWrong(run, ch.toLowerCase());
+    this.cleanStreak=0;
+    if(this.strictMode && run.errors>=3) this._breakCombo();
+  },
+
+  _overhit(jt, ch){
+    this.unmatchedLog.push(jt);
+    this._layoutCheck(jt);
+    const lastRun=this.runs[this.runs.length-1];
+    if(jt<0 || jt>lastRun.deadline || jt<this.missGraceUntil || !this.chart.diff.overhit) return;
+    this.counts.overhit++; this.score=Math.max(0,this.score-20);
+    this._breakCombo(); R.onOverhit();
+  },
+
+  _completeRun(run){
+    run.done=true;
+    if(run.errors===0){
+      this.cleanStreak++; this.bestStreak=Math.max(this.bestStreak,this.cleanStreak);
+      this.score+=25*run.len; R.onClean(run);
+    } else this.cleanStreak=0;
+    // word tempo bonus: fast runs should feel like fast runs
+    if(run.len>=3 && run.firstKeyJt!=null && run.lastKeyJt!=null){
+      const ideal=run.notes[run.len-1].rt-run.notes[0].rt;
+      if(ideal>0.08){
+        const ratio=(run.lastKeyJt-run.firstKeyJt)/ideal;
+        if(ratio>=0.75&&ratio<=1.25){ this.score+=40*run.len; R.onTempo(run,true); }
+        else if(ratio>=0.5&&ratio<=1.75){ this.score+=15*run.len; }
+      }
+    }
+    this.activeRun=null; this.caret=0;
+    while(this.runPtr<this.runs.length && this.runs[this.runPtr].done) this.runPtr++;
+  },
+
+  // an unstarted run whose window closed: a real MISS. It falls past, dead.
+  _missRun(run, jt){
+    run.done=true; run.judged='miss';
+    this.counts.miss++; this.judgedRuns++;   // base 0
+    this.pStreak=0;
+    this._breakCombo();
+    if(run.len===1) AE.missNote(run.notes[0].p, Math.min(run.notes[0].rd,1));
+    else {  // an ignored word still plays as a soft ornament, no hole in the song
+      const now=AE.now(), gap=Math.max(0.004,Math.min(0.03,0.09/run.len));
+      run.notes.forEach((n,k)=>AE.melodyHit(n.p, 0.5*clamp(n.v+0.18,0.4,1), n.rd, false, now+0.002+k*gap));
+    }
+    this.missGraceUntil=jt+0.2;
+    R.onMissRun(run);
+  },
+
+  // a STARTED word that ran out of time: grace cluster, combo survives
+  _graceRun(run, jt){
+    run.done=true; run.graced=true;
+    const rest=run.notes.slice(this.caret);
+    const now=AE.now(), gap=Math.max(0.004,Math.min(0.03,0.09/Math.max(rest.length,1)));
+    rest.forEach((n,k)=>AE.melodyHit(n.p, 0.5*clamp(n.v+0.18,0.4,1), n.rd, false, now+0.002+k*gap));
+    R.onGrace(run);
+    this.missGraceUntil=jt+0.2;
+    if(this.activeRun===run){ this.activeRun=null; this.caret=0; }
+  },
+
+  _keyup(k){
+    if(this.hold && k.toLowerCase()===this.hold.key.toLowerCase()) this._releaseHold(true,false);
+  },
+  _releaseHold(byKey, atTail){
+    const h=this.hold; if(!h) return; this.hold=null;
+    if(h.voice) h.voice.release(AE.now());
+    const jt=this.judgeTime();
+    if(atTail || (byKey && Math.abs(jt-h.tailRt)<=0.12)){ this.score+=100; R.onClean(null,'+100'); }
+  },
+  _breakCombo(){
+    if(this.combo===0) return;
+    this.combo=0; this.mult=1;
+    AE.setCombo(0); AE.comboBreakFX(); R.comboBreakVis();
+  },
+
+  /* hunt-and-peck signature: accurate but consistently late first keys */
+  _huntCheck(){
+    if(Save.data.flags.relaxedOffered || this.firstKeyOffsets.length!==10) return;
+    const o=this.firstKeyOffsets, m=o.reduce((a,b)=>a+b,0)/o.length;
+    const sd=Math.sqrt(o.reduce((a,b)=>a+(b-m)*(b-m),0)/o.length);
+    if(this.typingAcc()>90 && m>0.15 && sd<0.08){
+      Save.data.flags.relaxedOffered=true; Save.persist();
+      Toast.show('Need more reading time? Relaxed mode is in Settings.');
+    }
+  },
+  _layoutCheck(jt){
+    this.unmatchedLog=this.unmatchedLog.filter(t=>jt-t<10);
+    if(this.totalKeys>=15 && this.unmatchedLog.length/Math.min(this.totalKeys,40)>0.2){
+      Toast.show('Lots of unmatched keys. Wrong keyboard layout? See Settings.',{once:true});
+    }
+  },
+
+  /* ---------------- transport ---------------- */
+  pause(){
+    if(this.state!=='playing') return;
+    this.state='paused'; this.pausedJt=this.judgeTime();
+    clearInterval(this.schedTimer);
+    cancelAnimationFrame(this.raf);
+    if(this.hold) this._releaseHold(false,false);
+    for(const v of this.schedVoices) if(!v.done) v.stopNow();
+    this.schedVoices=[];
+    AE.panic();
+    if(AE.ctx) AE.ctx.suspend();
+    $('#pauseMenu').hidden=false; $('#btnResume').focus();
+  },
+  resume(){
+    if(this.state!=='paused') return;
+    $('#pauseMenu').hidden=true;
+    AE.ensure();
+    const target=Math.max(this.pausedJt-2,-3);
+    this.backIdx=0;
+    while(this.backIdx<this.backing.length && this.backing[this.backIdx].rt<Math.max(target,0)) this.backIdx++;
+    R.drawFrom=0;
+    this.resumeTarget=target;
+    this._launch(target-3);
+  },
+  restart(){
+    if(this.state==='idle') return;
+    AE.ensure(); AE.panic();
+    for(const v of this.schedVoices) if(!v.done) v.stopNow();
+    clearInterval(this.schedTimer); clearTimeout(this.endTimer);
+    $('#pauseMenu').hidden=true;
+    for(const r of this.runs){ r.done=false; r.locked=false; r.errors=0; r.judge=null; }
+    this._resetRun();
+    R.init(this.chart);
+    this._launch(-3);
+  },
+  quit(){
+    clearInterval(this.schedTimer); clearTimeout(this.endTimer);
+    cancelAnimationFrame(this.raf);
+    AE.ensure(); AE.panic(); AE.setCombo(0);
+    this.state='idle';
+    $('#game').hidden=true; $('#pauseMenu').hidden=true;
+    $('#vignette').style.opacity=0;
+    showScreen('scr-select');
+  },
+};
+
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden && Game.state==='playing') Game.pause();
+});
+
+/* ---------------- results ---------------- */
+const Results = {
+  show(){
+    cancelAnimationFrame(Game.raf);
+    $('#game').hidden=true; $('#vignette').style.opacity=0;
+    if(Game.tutorial){
+      Save.data.flags.tutorialDone=true; Save.persist();
+      Game.state='idle';
+      const prof=Save.data.profile||{};
+      Toast.show('Now the real thing.');
+      Game.start(SONGS[1], prof.diff||'easy', {speed:100});
+      return;
+    }
+    const total=Game.runs.length;
+    const acc= total? Game.baseSum/(total*100)*100 : 0;
+    const grade= acc>=97?'S': acc>=92?'A': acc>=85?'B': acc>=75?'C': acc>=60?'D':'F';
+    const mins=(Game.chart.duration/Game.speed)/60;
+    const wpm= mins>0? Math.round((Game.correctKeys/5)/mins) : 0;
+    $('#resGrade').textContent=grade;
+    $('#resGrade').style.color = grade==='S'||grade==='A' ? 'var(--accent)' : grade==='F'? 'var(--coral)':'var(--text)';
+    $('#resAcc').textContent=acc.toFixed(1)+'%';
+    $('#resScore').textContent=Game.score.toLocaleString();
+    $('#resCombo').textContent=Game.maxCombo;
+    $('#resWpm').textContent=wpm;
+    $('#resTypeAcc').textContent=Game.typingAcc().toFixed(0)+'%';
+    $('#resStreak').textContent=Game.bestStreak;
+    const ct=Game.counts;
+    $('#resCounts').textContent=`${ct.perfect} perfect, ${ct.great} great, ${ct.good} good, ${ct.miss} missed, ${ct.late} late`
+      +(ct.overhit?`, ${ct.overhit} stray`:``)+`. Best perfect streak ${Game.bestPStreak}.`;
+    // first-keystroke timing histogram
+    const cv=$('#resHisto'), c=cv.getContext('2d'); c.clearRect(0,0,cv.width,cv.height);
+    const bins=new Array(23).fill(0);
+    for(const o of Game.offsets) bins[clamp(Math.round(o*1000/14)+11,0,22)]++;
+    const mx=Math.max(...bins,1), bw=cv.width/23;
+    for(let i=0;i<23;i++){ const h=bins[i]/mx*(cv.height-26);
+      c.fillStyle= i===11 ? '#FBBF24' : i<11? '#38BDF8':'#FB7185';
+      c.fillRect(i*bw+1,cv.height-16-h,bw-2,h); }
+    c.fillStyle='#5A6072'; c.font='10px system-ui'; c.textAlign='center';
+    c.fillText('early',30,cv.height-4); c.fillText('0',cv.width/2,cv.height-4); c.fillText('late',cv.width-30,cv.height-4);
+    const mean=Game.offsets.length? Game.offsets.reduce((a,b)=>a+b,0)/Game.offsets.length*1000 : 0;
+    $('#resMean').textContent=Game.offsets.length? `Mean first-key offset ${mean>0?'+':''}${mean.toFixed(0)}ms`:'No words caught';
+    const applyBtn=$('#btnApplyCalib');
+    applyBtn.hidden=!(Math.abs(mean)>20 && Game.offsets.length>=8);
+    applyBtn.onclick=()=>{ Save.data.calib.audio=(Save.data.calib.audio||0)+mean; Save.persist();
+      Toast.show(`Calibration nudged by ${mean.toFixed(0)}ms`); applyBtn.hidden=true; };
+    // per-key error heatmap on a mini QWERTY
+    const hm=$('#resHeat'), hc=hm.getContext('2d'); hc.clearRect(0,0,hm.width,hm.height);
+    const maxErr=Math.max(1,...Object.values(Game.keyErrors));
+    const rows=LAYOUTS[Save.data.settings.layout]||LAYOUTS.qwerty;
+    const kw=hm.width/11;
+    rows.forEach((row,r)=>{ [...row].forEach((ch,i)=>{
+      const x=i*kw+r*kw*0.4+2, y=r*(hm.height/3)+2, e=(Game.keyErrors[ch]||0)/maxErr;
+      hc.fillStyle=e>0? `rgba(251,113,133,${0.15+0.8*e})` : 'rgba(255,255,255,0.06)';
+      hc.fillRect(x,y,kw-4,hm.height/3-4);
+      hc.fillStyle='rgba(232,234,242,.7)'; hc.font='9px system-ui'; hc.textAlign='center';
+      hc.fillText(ch,x+(kw-4)/2,y+(hm.height/3)/2+3);
+    });});
+    // persist
+    const key=Game.song.id+'|'+Game.diffKey;
+    const rec=Save.data.scores[key]||{best:null,hist:[]};
+    if(!rec.best || Game.score>rec.best.score) rec.best={acc:+acc.toFixed(1),grade,score:Game.score,combo:Game.maxCombo,wpm};
+    rec.hist.push(+acc.toFixed(1)); rec.hist=rec.hist.slice(-12);
+    Save.data.scores[key]=rec; Save.persist();
+    Game.state='idle';
+    showScreen('scr-results');
+    $('#btnAgain').focus();
+  },
+};
+/* ============================================================
+   Importers. Both paths produce the same Song shape and never
+   throw: parse trouble becomes a caret-under-the-character
+   report, not a crash.
+   ============================================================ */
+
+/* ---------------- Virtual Piano paste ---------------- */
+const VP_ROWS='1234567890qwertyuiopasdfghjklzxcvbnm';   // 36 white keys, C2 up
+const VP_SHIFT_DIGITS='!@#$%^&*()';
+const WHITE_STEPS=[0,2,4,5,7,9,11];
+
+function vpCharMidi(ch){
+  let sharp=false, base=ch;
+  const sd=VP_SHIFT_DIGITS.indexOf(ch);
+  if(sd>=0){ base=VP_ROWS[sd]; sharp=true; }
+  else if(/[A-Z]/.test(ch)){ base=ch.toLowerCase(); sharp=true; }
+  const i=VP_ROWS.indexOf(base);
+  if(i<0) return null;
+  return 36 + Math.floor(i/7)*12 + WHITE_STEPS[i%7] + (sharp?1:0);
+}
+
+function parseVP(text, unit, octShift){
+  const notes=[], warnings=[];
+  let b=0, line=1, col=0, chord=false, chordCount=0;
+  for(const ch of text){
+    col++;
+    if(ch==='\n'){ line++; col=0; b+=unit; continue; }
+    if(ch===' '||ch==='\t'||ch==='-'){ if(!chord) b+=unit; continue; }
+    if(ch==='|'||ch==='\r') continue;
+    if(ch==='['){ chord=true; chordCount=0; continue; }
+    if(ch===']'){ chord=false; if(chordCount>0) b+=unit; continue; }
+    const m=vpCharMidi(ch);
+    if(m==null){ warnings.push({line,col,ch}); continue; }
+    notes.push([b, unit, clamp(m+octShift*12,21,108)]);
+    if(chord) chordCount++; else b+=unit;
+  }
+  return { notes, warnings, beats:b };
+}
+
+function vpErrorReport(text, warnings){
+  if(!warnings.length) return '';
+  const w=warnings[0], src=text.split('\n')[w.line-1]||'';
+  const snip=src.slice(Math.max(0,w.col-30), w.col+10);
+  const caretPos=Math.min(w.col-1, 29+Math.min(0,w.col-30)*-0);
+  return `Line ${w.line}, character ${w.col}: "${w.ch}" is not a note, a chord bracket, a space or a bar line.\n`
+    + `${snip}\n${' '.repeat(clamp(w.col-1-Math.max(0,w.col-30),0,snip.length))}^\n`
+    + (warnings.length>1? `(and ${warnings.length-1} more like it)`:'' );
+}
+
+/* ---------------- Standard MIDI File ---------------- */
+function parseSMF(buf){
+  try{
+    const dv=new DataView(buf); let pos=0;
+    const u8=()=>dv.getUint8(pos++);
+    const u16=()=>{ const v=dv.getUint16(pos); pos+=2; return v; };
+    const u32=()=>{ const v=dv.getUint32(pos); pos+=4; return v; };
+    const str=n=>{ let s=''; for(let i=0;i<n;i++) s+=String.fromCharCode(u8()); return s; };
+    const vlq=()=>{ let v=0,b; do{ b=u8(); v=(v<<7)|(b&0x7F); }while(b&0x80); return v; };
+    if(str(4)!=='MThd') return {error:'Not a MIDI file (missing MThd header).'};
+    const hlen=u32(), fmt=u16(), ntrk=u16(), div=u16(); pos+=hlen-6;
+    if(div&0x8000) return {error:'SMPTE-timed MIDI files are not supported, only metrical ones.'};
+    if(fmt>1) return {error:`Format ${fmt} MIDI is not supported (only 0 and 1).`};
+    const tracks=[], tempo=[]; let sig=4;
+    for(let t=0;t<ntrk;t++){
+      if(pos+8>dv.byteLength) break;
+      if(str(4)!=='MTrk') return {error:`Track ${t+1} is malformed (missing MTrk).`};
+      const len=u32(), end=pos+len;
+      let tick=0, running=0;
+      const open=new Map(), tr={name:'', notes:[], channels:new Set()};
+      while(pos<end){
+        tick+=vlq();
+        let s=u8();
+        if(s===0xFF){ const type=u8(), l=vlq();
+          if(type===0x03) tr.name=str(l);
+          else if(type===0x51){ const us=(u8()<<16)|(u8()<<8)|u8(); tempo.push({tick, bpm:60e6/us}); }
+          else if(type===0x58){ sig=u8(); pos+=l-1; }
+          else pos+=l;
+          continue; }
+        if(s===0xF0||s===0xF7){ pos+=vlq(); continue; }
+        if(s<0x80){ pos--; s=running; } else running=s;
+        const cmd=s&0xF0, ch=s&0x0F;
+        if(cmd===0x90||cmd===0x80){
+          const p=u8(), v=u8(), key=ch*128+p;
+          if(cmd===0x90&&v>0){ open.set(key,{tick,v}); tr.channels.add(ch); }
+          else { const o=open.get(key);
+            if(o){ open.delete(key); tr.notes.push({b:o.tick/div, d:Math.max((tick-o.tick)/div,0.05), p, v:o.v/127, ch}); } }
+        }
+        else if(cmd===0xA0||cmd===0xB0||cmd===0xE0) pos+=2;
+        else if(cmd===0xC0||cmd===0xD0) pos+=1;
+        else return {error:'Corrupt event stream in track '+(t+1)+'.'};
+      }
+      for(const [key,o] of open){ tr.notes.push({b:o.tick/div, d:0.5, p:key%128, v:o.v/127, ch:Math.floor(key/128)}); }
+      tr.notes.sort((a,b)=>a.b-b.b);
+      tracks.push(tr);
+    }
+    tempo.sort((a,b)=>a.tick-b.tick);
+    const tempoMap=tempo.length? tempo.map(e=>[e.tick/div, e.bpm]) : [[0,120]];
+    return { tracks: tracks.filter(t=>t.notes.length), tempoMap, sig: sig||4 };
+  }catch(e){ return {error:'Could not parse that file: '+e.message}; }
+}
+
+// which track is the melody? score and rank, let the user override
+function scoreTrack(tr){
+  const n=tr.notes.length; if(!n) return -1e9;
+  let meanP=0; for(const x of tr.notes) meanP+=x.p; meanP/=n;
+  const onsets=new Set(tr.notes.map(x=>Math.round(x.b*8))).size;
+  const mono=onsets/n;
+  let s = meanP/127*3 + mono*3;
+  if(/melody|lead|right|solo|vocal|piano ?1/i.test(tr.name)) s+=2;
+  if(tr.channels.has(9)) s-=10;   // drums
+  if(meanP<48) s-=3;
+  return s;
+}
+
+function midiToSong(parsed, melodyIdx, title){
+  const mel=parsed.tracks[melodyIdx];
+  const backing=[];
+  parsed.tracks.forEach((tr,i)=>{
+    if(i===melodyIdx || tr.channels.has(9)) return;
+    for(const x of tr.notes) backing.push([x.b,x.d,x.p,x.v]);
+  });
+  backing.sort((a,b)=>a[0]-b[0]);
+  const capped=backing.slice(0,1200);   // keep the audio graph honest on orchestral files
+  return {
+    id:'imp-'+Date.now().toString(36), title, composer:'',
+    bpm:Math.round(parsed.tempoMap[0][1]), tempoMap:parsed.tempoMap, sig:parsed.sig,
+    melody: mel.notes.map(x=>[x.b,x.d,x.p,x.v]),
+    backing: capped, imported:true,
+  };
+}
+
+/* ---------------- import screen glue ---------------- */
+const Importer = {
+  midiParsed:null, midiChoice:0, midiTitle:'',
+  init(){
+    const tabs=[['impTabVP','impPanelVP'],['impTabMidi','impPanelMidi'],['impTabHelp','impPanelHelp']];
+    for(const [tb,pn] of tabs) $('#'+tb).onclick=()=>{
+      for(const [tb2,pn2] of tabs){ $('#'+tb2).setAttribute('aria-selected', tb2===tb); $('#'+pn2).style.display= pn2===pn?'':'none'; }
+    };
+    let deb=0;
+    $('#vpText').addEventListener('input',()=>{ clearTimeout(deb); deb=setTimeout(()=>this.vpRefresh(),250); });
+    $('#vpBpm').addEventListener('input',()=>this.vpRefresh());
+    $('#vpUnit').addEventListener('input',()=>this.vpRefresh());
+    $('#vpOct').addEventListener('input',()=>this.vpRefresh());
+    $('#btnVpPreview').onclick=()=>{ const r=this.vpParse(); if(r.notes.length) Preview.playNotes(r.notes,+$('#vpBpm').value||100,32); else Toast.show('Nothing to play yet'); };
+    $('#btnVpStop').onclick=()=>Preview.stop();
+    $('#btnVpImport').onclick=()=>this.vpImport();
+    $('#midiFile').addEventListener('change',e=>this.midiLoad(e.target.files[0]));
+    $('#btnMidiImport').onclick=()=>this.midiImport();
+  },
+  vpParse(){
+    return parseVP($('#vpText').value, parseFloat($('#vpUnit').value), parseInt($('#vpOct').value,10));
+  },
+  vpRefresh(){
+    const r=this.vpParse(), bpm=+$('#vpBpm').value||100;
+    const secs=r.beats*60/bpm;
+    $('#vpInfo').textContent = r.notes.length
+      ? `${r.notes.length} notes, about ${Math.floor(secs/60)}:${String(Math.round(secs%60)).padStart(2,'0')}`
+      : 'Paste or type a sheet above';
+    const err=$('#vpErr');
+    if(r.warnings.length){ err.style.display='block'; err.textContent=vpErrorReport($('#vpText').value,r.warnings); }
+    else err.style.display='none';
+  },
+  vpImport(){
+    const r=this.vpParse();
+    if(!r.notes.length){ Toast.show('That sheet has no notes in it'); return; }
+    const song={ id:'imp-'+Date.now().toString(36), title:$('#vpTitle').value.trim()||'Pasted song',
+      composer:'', bpm:+$('#vpBpm').value||100, sig:4, melody:r.notes, backing:[], imported:true };
+    Save.data.imported.push(song); Save.persist();
+    Toast.show('Imported. It\'s in your library.');
+    UI.buildGrid(); showScreen('scr-select');
+  },
+  async midiLoad(file){
+    if(!file) return;
+    this.midiTitle=file.name.replace(/\.midi?$/i,'');
+    const buf=await file.arrayBuffer();
+    const parsed=parseSMF(buf);
+    const meta=$('#midiMeta'), list=$('#midiTracks');
+    if(parsed.error){ meta.textContent=parsed.error; list.innerHTML=''; $('#btnMidiImport').disabled=true; return; }
+    if(!parsed.tracks.length){ meta.textContent='No notes found in that file.'; list.innerHTML=''; $('#btnMidiImport').disabled=true; return; }
+    this.midiParsed=parsed;
+    const ranked=parsed.tracks.map((t,i)=>({t,i,s:scoreTrack(t)})).sort((a,b)=>b.s-a.s);
+    this.midiChoice=ranked[0].i;
+    meta.textContent=`${parsed.tracks.length} track(s), ${Math.round(parsed.tempoMap[0][1])} BPM. Best melody guess is ticked; audition to check.`;
+    list.innerHTML='';
+    for(const r of ranked){
+      const row=document.createElement('label'); row.className='trackrow';
+      row.innerHTML=`<input type="radio" name="miditrack" value="${r.i}" ${r.i===this.midiChoice?'checked':''}>
+        <span>${r.t.name||('Track '+(r.i+1))}</span>
+        <button class="btn ghost" data-aud="${r.i}" type="button">Listen</button>
+        <span class="score">${r.t.notes.length} notes</span>`;
+      list.appendChild(row);
+    }
+    list.querySelectorAll('input[name=miditrack]').forEach(inp=>inp.onchange=e=>this.midiChoice=+e.target.value);
+    list.querySelectorAll('[data-aud]').forEach(b=>b.onclick=e=>{
+      e.preventDefault();
+      const tr=parsed.tracks[+b.dataset.aud];
+      Preview.playNotes(tr.notes.map(x=>[x.b,x.d,x.p]), parsed.tempoMap[0][1], 24);
+    });
+    $('#btnMidiImport').disabled=false;
+  },
+  midiImport(){
+    if(!this.midiParsed) return;
+    const song=midiToSong(this.midiParsed,this.midiChoice,this.midiTitle);
+    if(!song.melody.length){ Toast.show('That track has no notes; pick another.'); return; }
+    Save.data.imported.push(song); Save.persist();
+    Toast.show('Imported. It\'s in your library.');
+    this.midiParsed=null; $('#midiTracks').innerHTML=''; $('#midiMeta').textContent=''; $('#btnMidiImport').disabled=true; $('#midiFile').value='';
+    UI.buildGrid(); showScreen('scr-select');
+  },
+};
+/* ============================================================
+   UI: preview player, layout detection, typing test, calibration,
+   freeplay, song select, settings, the global key router, boot.
+   ============================================================ */
+
+const Preview = {
+  voices:[],
+  playNotes(notes,bpm,limit=24){
+    if(!AE.ctx) return;
+    this.stop();
+    const spb=60/(bpm||100), t0=AE.now()+0.06;
+    for(const n of notes.slice(0,limit))
+      this.voices.push(AE.piano(n[2],0.7,t0+n[0]*spb,AE.previewGain,{dur:Math.max(n[1]*spb,0.2)}));
+  },
+  playSong(song){ this.playNotes((song.melody||[]).filter(n=>n[0]<16), song.bpm, 40); },
+  stop(){ for(const v of this.voices) v.stopNow&&v.stopNow(); this.voices=[]; },
+};
+{ const _show=showScreen; showScreen=id=>{ Preview.stop(); _show(id); }; }
+
+/* ---------------- keyboard layout (paint only; matching is e.key) ---------------- */
+const LayoutMap = {
+  detected:null,
+  rows(){
+    const s=Save.data.settings.layout;
+    if(s && s!=='auto' && LAYOUTS[s]) return LAYOUTS[s];
+    return this.detected||LAYOUTS.qwerty;
+  },
+  async detect(){
+    try{
+      if(!(navigator.keyboard&&navigator.keyboard.getLayoutMap)) return;   // Chromium only
+      const m=await navigator.keyboard.getLayoutMap();
+      const phys=[['KeyQ','KeyW','KeyE','KeyR','KeyT','KeyY','KeyU','KeyI','KeyO','KeyP'],
+                  ['KeyA','KeyS','KeyD','KeyF','KeyG','KeyH','KeyJ','KeyK','KeyL'],
+                  ['KeyZ','KeyX','KeyC','KeyV','KeyB','KeyN','KeyM']];
+      const rows=phys.map(r=>r.map(c=>{ const k=(m.get(c)||'').toLowerCase(); return /^[a-z]$/.test(k)?k:''; }).join(''));
+      if(rows.every(r=>r.length>=5)) this.detected=rows;
+    }catch(e){ /* stay on qwerty */ }
+  },
+};
+
+/* ---------------- typing test (onboarding) ---------------- */
+const TT = {
+  passage:'the quick river turns silver under morning light and the town wakes slowly '
+         +'to the sound of bells while children race along the old stone bridge counting '
+         +'boats and the baker sets warm bread on the sill for anyone passing by',
+  pos:0, errs:0, startAt:0, active:false, timer:0,
+  open(){
+    this.pos=0; this.errs=0; this.startAt=0; this.active=true;
+    clearTimeout(this.timer);
+    this.render();
+    $('#ttStats').textContent='Start typing when ready.';
+    showScreen('scr-type');
+  },
+  render(){
+    const el=$('#ttText');
+    el.style.whiteSpace='pre-wrap'; el.style.wordBreak='break-word';
+    el.innerHTML=[...this.passage].map((ch,i)=>{
+      const cls= i<this.pos? 'style="color:var(--accent)"' : i===this.pos? 'style="background:rgba(56,189,248,.25);border-radius:2px"' : 'style="color:var(--dim)"';
+      return `<span ${cls}>${ch}</span>`;
+    }).join('');
+  },
+  key(e){
+    if(!this.active || e.key.length!==1) return false;
+    e.preventDefault();
+    if(!this.startAt){ this.startAt=performance.now();
+      this.timer=setTimeout(()=>this.finish(),30000); }
+    if(e.key===this.passage[this.pos]) this.pos++;
+    else this.errs++;
+    if(this.pos>=this.passage.length){ this.finish(); return true; }
+    this.render();
+    const mins=(performance.now()-this.startAt)/60000;
+    if(mins>0.03) $('#ttStats').textContent=`${Math.round((this.pos/5)/mins)} WPM so far`;
+    return true;
+  },
+  finish(){
+    if(!this.active) return; this.active=false; clearTimeout(this.timer);
+    const mins=Math.max((performance.now()-this.startAt)/60000, 0.05);
+    const wpm=Math.round((this.pos/5)/mins);
+    const acc=this.pos+this.errs? this.pos/(this.pos+this.errs) : 1;
+    const diff= wpm<25?'easy': wpm<40?'medium': wpm<60?'hard':'hard';
+    const approach= wpm<25?3.6: wpm<40?2.8: wpm<60?2.3:2.0;
+    Save.data.profile={wpm,acc:+(acc*100).toFixed(0),diff};
+    Save.data.settings.approachOverride=0;
+    Save.data.flags.typingTest=true; Save.persist();
+    Toast.show(`${wpm} WPM. Starting you on ${DIFFS[diff].label}.`);
+    UI.afterTypingTest();
+  },
+  skip(){
+    this.active=false; clearTimeout(this.timer);
+    Save.data.profile={wpm:30,acc:95,diff:'medium'};
+    Save.data.flags.typingTest=true; Save.persist();
+    UI.afterTypingTest();
+  },
+};
+
+/* ---------------- calibration (unchanged mechanics) ---------------- */
+const Calib = {
+  running:false, stage:0, clicks:[], taps:[], srcs:[], audioMs:0, endTimer:0, pulseId:0,
+  begin(){ AE.ensure(); this.stage=1; this._run(); },
+  _run(){
+    this.running=true; this.clicks=[]; this.taps=[]; this.srcs=[];
+    const t0=AE.now()+1;
+    for(let i=0;i<16;i++){ const t=t0+i*0.6; this.clicks.push(t);
+      if(this.stage===1) this.srcs.push(AE.click(t,i%4===0)); }
+    $('#calibText').textContent = this.stage===1
+      ? 'Tap Space on every click you hear. 16 clicks at 100 BPM.'
+      : 'Same again, but silent: tap Space on every flash you see.';
+    $('#calibBig').textContent=''; $('#calibProgress').textContent='';
+    const el=$('#calibPulse');
+    const pulse=()=>{ if(!this.running) return;
+      const n=AE.now(); let on=false;
+      if(this.stage===2) for(const c of this.clicks){ if(n>=c&&n<c+0.1){ on=true; break; } }
+      el.style.opacity= on? '1':'0.14';
+      this.pulseId=requestAnimationFrame(pulse); };
+    pulse();
+    clearTimeout(this.endTimer);
+    this.endTimer=setTimeout(()=>this._finishStage(), (1+16*0.6+0.8)*1000);
+  },
+  tap(e){
+    if(!this.running) return;
+    const lag=clamp((performance.now()-e.timeStamp)/1000,0,0.08);
+    const t=AE.now()-lag;
+    let best=1e9; for(const c of this.clicks){ const d=t-c; if(Math.abs(d)<Math.abs(best)) best=d; }
+    if(Math.abs(best)<0.3) this.taps.push(best);
+    $('#calibProgress').textContent=`${this.taps.length} taps`;
+  },
+  _finishStage(){
+    cancelAnimationFrame(this.pulseId); this.running=false;
+    const useful=this.taps.slice(4);
+    if(useful.length<6){ Toast.show('Not enough taps caught. Once more.'); this._run(); return; }
+    const ms=median(useful)*1000;
+    if(this.stage===1){ this.audioMs=ms; this.stage=2; this._run(); return; }
+    Save.data.calib.audio=Math.round(clamp(this.audioMs,-250,250));
+    Save.data.calib.video=Math.round(clamp(ms-this.audioMs,-150,150));
+    Save.data.calib.done=true; Save.persist();
+    $('#calibBig').textContent=`${Save.data.calib.audio}ms`;
+    if(Save.data.calib.audio>80) Toast.show('Over 80ms of latency. Wired audio would feel much tighter.');
+    setTimeout(()=>this._done(),900);
+  },
+  skip(){
+    AE.ensure();
+    Save.data.calib.audio=Math.round(AE.latencyEstimate()*1000);
+    Save.data.calib.video=0; Save.data.calib.done=true; Save.persist();
+    this._done();
+  },
+  cancel(){ this.running=false; clearTimeout(this.endTimer); cancelAnimationFrame(this.pulseId);
+    for(const s of this.srcs){ try{ s.stop(); }catch(e){} } },
+  _done(){ this.cancel(); UI.afterCalib(); },
+};
+
+/* ---------------- freeplay (unchanged) ---------------- */
+const FP = {
+  map:{}, labels:{}, down:new Map(), raf:0,
+  build(){
+    const rows=[['KeyZ','KeyS','KeyX','KeyD','KeyC','KeyV','KeyG','KeyB','KeyH','KeyN','KeyJ','KeyM'],
+                ['KeyQ','Digit2','KeyW','Digit3','KeyE','KeyR','Digit5','KeyT','Digit6','KeyY','Digit7','KeyU']];
+    rows.forEach((row,ri)=>row.forEach((code,i)=>{ const p=60+ri*12+i; this.map[code]=p; this.labels[p]=codeLabel(code); }));
+  },
+  key(e,downFlag){
+    if(e.key==='Shift'){ downFlag?AE.pedalDown():AE.pedalUp(); return true; }
+    const p=this.map[e.code]; if(p==null) return false;
+    if(downFlag){
+      if(this.down.has(e.code)) return true;
+      AE.ensure();
+      this.down.set(e.code, AE.piano(p,0.85,AE.now(),AE.melodyBus,{}));
+    } else {
+      const v=this.down.get(e.code); this.down.delete(e.code);
+      if(v) v.release(AE.now());
+    }
+    return true;
+  },
+  start(){ AE.ensure(); showScreen('scr-freeplay'); this._loop(); },
+  stop(){ cancelAnimationFrame(this.raf);
+    for(const v of this.down.values()) v.release(AE.now()); this.down.clear(); AE.pedalUp(); },
+  _loop(){
+    const cv=$('#fpCanvas'), c=cv.getContext('2d'), W=cv.width, H=cv.height;
+    const isW=m=>[0,2,4,5,7,9,11].includes(m%12);
+    const whites=[]; for(let m=60;m<=83;m++) if(isW(m)) whites.push(m);
+    const kw=W/whites.length;
+    const pressed=new Set([...this.down.keys()].map(k=>this.map[k]));
+    c.clearRect(0,0,W,H);
+    whites.forEach((m,i)=>{
+      const x=i*kw, d=pressed.has(m);
+      c.fillStyle=d?'#FBBF24':'#E8EAF2'; c.fillRect(x+1,d?4:0,kw-2,H-(d?4:0));
+      c.strokeStyle='rgba(10,11,15,.6)'; c.strokeRect(x+.5,.5,kw-1,H-1);
+      c.fillStyle='rgba(20,22,30,.8)'; c.font='600 13px system-ui'; c.textAlign='center';
+      c.fillText(this.labels[m]||'',x+kw/2,H-10);
+    });
+    for(let m=60;m<=83;m++){
+      if(isW(m)) continue;
+      const wi=whites.indexOf(m-1); if(wi<0) continue;
+      const x=wi*kw+kw*0.64, d=pressed.has(m);
+      c.fillStyle=d?'#B45309':'#1C2030'; c.fillRect(x,d?4:0,kw*0.6,H*0.58);
+      c.fillStyle='rgba(232,234,242,.75)'; c.font='600 11px system-ui';
+      c.fillText(this.labels[m]||'',x+kw*0.3,H*0.58-8);
+    }
+    if(currentScreen==='scr-freeplay') this.raf=requestAnimationFrame(()=>this._loop());
+  },
+};
+
+/* ---------------- main UI ---------------- */
+const UI = {
+  backTo:'scr-splash', calibReturn:null, _prevTimer:0,
+
+  buildGrid(){
+    const grid=$('#songGrid'); grid.innerHTML='';
+    const SECTIONS=[['starters','Starters'],['classical','Classical'],['ragtime','Ragtime'],
+      ['shanties','Shanties & Jigs'],['game','Game Music'],['imported','Imported']];
+    for(const [sec,label] of SECTIONS){
+      const head=document.createElement('div'); head.className='sechead'; head.textContent=label;
+      grid.appendChild(head);
+      if(sec==='imported'){
+        const how=document.createElement('div'); how.className='shelfhow';
+        how.innerHTML='This shelf fills from whatever you bring: upload a MIDI file, or paste a '
+          +'Virtual Piano sheet in <b>Import</b>. A sheet looks like '
+          +'<code>t y u [8u] o | p o u y</code>: letters are notes, capitals are sharps, '
+          +'<code>[ ]</code> is a chord. You can also type a melody in by ear the same way.';
+        grid.appendChild(how);
+        for(const song of Save.data.imported) this._card(grid,song);
+      } else {
+        for(const song of SONGS.filter(s=>(s.section||'starters')===sec)) this._card(grid,song);
+      }
+    }
+  },
+  _card(grid,song){
+    {
+      const toSec=beatMapper(song);
+      const lastN=(song.melody&&song.melody.length)? song.melody[song.melody.length-1]:[0,0,60];
+      const secs=toSec(lastN[0]+lastN[1]);
+      let best=null, bestKey=null;
+      for(const dk in DIFFS){ const r=Save.data.scores[song.id+'|'+dk];
+        if(r&&r.best&&(!best||r.best.acc>best.acc)){ best=r.best; bestKey=song.id+'|'+dk; } }
+      let legacy=null;
+      for(const dk in Save.data.legacyScores||{}){
+        if(dk.startsWith(song.id+'|')){ const b=Save.data.legacyScores[dk].best;
+          if(b&&(!legacy||b.acc>legacy.acc)) legacy=b; } }
+      const card=document.createElement('div');
+      card.className='card'; card.tabIndex=0; card.setAttribute('role','button');
+      card.innerHTML=`<span class="t">${song.title}</span>
+        <span class="c">${song.composer||'imported'}</span>
+        <span class="m"><span>${song.bpm} BPM</span><span>${Math.floor(secs/60)}:${String(Math.round(secs%60)).padStart(2,'0')}</span>${best&&best.wpm?`<span>${best.wpm} wpm</span>`:''}</span>
+        ${best?`<span class="grade">${best.grade}</span>`:''}
+        ${legacy?`<span class="m" style="opacity:.55">previous version: ${legacy.grade} ${legacy.acc}%</span>`:''}
+        <canvas width="220" height="22"></canvas>
+        ${song.imported?'<button class="del" tabindex="-1">delete</button>':''}`;
+      const spark=card.querySelector('canvas');
+      const hist=bestKey? (Save.data.scores[bestKey].hist||[]):[];
+      if(hist.length>1){
+        const sc=spark.getContext('2d'); sc.strokeStyle='#FBBF24'; sc.lineWidth=1.5; sc.beginPath();
+        hist.forEach((a,i)=>{ const x=i/(hist.length-1)*216+2, y=20-clamp((a-50)/50,0,1)*18;
+          i?sc.lineTo(x,y):sc.moveTo(x,y); });
+        sc.stroke();
+      }
+      const open=()=>this.diffDialog(song);
+      card.addEventListener('click',e=>{ if(e.target.classList.contains('del')) return; open(); });
+      card.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); open(); } });
+      const arm=()=>{ clearTimeout(this._prevTimer); this._prevTimer=setTimeout(()=>Preview.playSong(song),250); };
+      const disarm=()=>{ clearTimeout(this._prevTimer); Preview.stop(); };
+      card.addEventListener('mouseenter',arm); card.addEventListener('mouseleave',disarm);
+      card.addEventListener('focus',arm); card.addEventListener('blur',disarm);
+      const del=card.querySelector('.del');
+      if(del) del.onclick=()=>confirmDlg(`Delete "${song.title}" from your library?`,'Delete',()=>{
+        Save.data.imported=Save.data.imported.filter(s=>s.id!==song.id); Save.persist(); this.buildGrid();
+      });
+      grid.appendChild(card);
+    }
+  },
+
+  diffDialog(song){
+    Preview.stop();
+    let rows='';
+    for(const dk in DIFFS){
+      const d=DIFFS[dk], ch=processChart(song,dk);
+      const r=Save.data.scores[song.id+'|'+dk];
+      // "Hard" is a meaningless word; "needs ~48 WPM" is not
+      rows+=`<button class="diffbtn" data-dk="${dk}"><span>${d.label}</span>
+        <span class="meta">needs ~${ch.meanWPM} WPM, ${ch.runs.length} words${r&&r.best?`, best ${r.best.grade} ${r.best.acc}%`:''}</span></button>`;
+    }
+    const sp=Save.data.settings.speed||100;
+    const d=showDlg(`<h2>${song.title}</h2><p class="tagline">${song.composer||''} ${song.bpm} BPM</p>
+      ${rows}
+      <div class="frow"><label>Speed <span class="sub">pitch is synthesised, it never chipmunks</span></label>
+        <span><input id="dlgSpeed" type="range" min="50" max="150" step="5" value="${sp}">
+        <b id="dlgSpeedVal">${sp}%</b></span></div>
+      <div class="frow"><label>Wait Mode <span class="sub">freezes at each word until you type it</span></label>
+        <input id="dlgWait" type="checkbox"></div>
+      <div class="frow"><label>Lyric mode <span class="sub">paste any text; you'll type it instead of dictionary words</span></label></div>
+      <textarea id="dlgLyrics" rows="2" placeholder="Optional: paste lyrics or a poem"></textarea>
+      <button class="btn ghost" id="dlgCancel">Cancel</button>`);
+    d.querySelector('#dlgSpeed').oninput=e=>d.querySelector('#dlgSpeedVal').textContent=e.target.value+'%';
+    d.querySelector('#dlgCancel').onclick=closeDlg;
+    d.querySelectorAll('.diffbtn').forEach(b=>b.onclick=()=>{
+      const speed=+d.querySelector('#dlgSpeed').value;
+      const wait=d.querySelector('#dlgWait').checked;
+      const raw=d.querySelector('#dlgLyrics').value;
+      const lyrics=raw? raw.toLowerCase().replace(/[^a-z\s]/g,' ').split(/\s+/).filter(w=>w.length>0) : null;
+      Save.data.settings.speed=speed; Save.persist();
+      closeDlg(); Game.start(song, b.dataset.dk, {speed, wait, lyrics});
+    });
+  },
+
+  afterTypingTest(){
+    if(!Save.data.calib.done) showScreen('scr-calib');
+    else this.afterCalib();
+  },
+  afterCalib(){
+    if(this.calibReturn){ const s=this.calibReturn; this.calibReturn=null; this.applySettings(); showScreen(s); return; }
+    if(!Save.data.flags.tutorialDone) Game.start(TUTORIAL_SONG,'easy',{tutorial:true});
+    else showScreen('scr-select');
+  },
+
+  applySettings(){
+    const s=Save.data.settings;
+    $('#setMaster').value=Math.round(s.master*100);
+    $('#setBacking').value=Math.round(s.backing*100);
+    $('#setMiss').value=s.miss; $('#setWindows').value=s.windows;
+    $('#setMetro').value=s.metronome||'auto';
+    $('#setAssist').value=s.assist; $('#setLayout').value=s.layout;
+    $('#setRelaxed').checked=!!s.relaxed;
+    $('#setApproachAuto').checked=!(s.approachOverride>0);
+    $('#setApproach').value=Math.round((s.approachOverride>0?s.approachOverride:2.6)*10);
+    $('#setApproach').disabled=!(s.approachOverride>0);
+    $('#calibReadout').textContent=`${Save.data.calib.audio||0}ms audio, ${Save.data.calib.video||0}ms visual`;
+  },
+  wireSettings(){
+    const s=Save.data.settings;
+    $('#setMaster').oninput=e=>{ s.master=e.target.value/100; AE.ctx&&AE.setMaster(s.master); Save.persist(); };
+    $('#setBacking').oninput=e=>{ s.backing=e.target.value/100; AE.ctx&&AE.setBacking(s.backing); Save.persist(); };
+    $('#setMiss').onchange=e=>{ s.miss=e.target.value; Save.persist(); };
+    $('#setMetro').onchange=e=>{ s.metronome=e.target.value; Save.persist(); };
+    $('#setWindows').onchange=e=>{ s.windows=e.target.value; Save.persist(); };
+    $('#setAssist').onchange=e=>{ s.assist=e.target.value; Save.persist(); };
+    $('#setLayout').onchange=e=>{ s.layout=e.target.value; Save.persist();
+      if(R.chart){ R.kbRows=LayoutMap.rows(); R._buildKbMap(); } };
+    $('#setRelaxed').onchange=e=>{ s.relaxed=e.target.checked; Save.persist(); };
+    $('#setApproachAuto').onchange=e=>{
+      s.approachOverride=e.target.checked? 0 : $('#setApproach').value/10;
+      $('#setApproach').disabled=e.target.checked; Save.persist(); };
+    $('#setApproach').oninput=e=>{ s.approachOverride=e.target.value/10; Save.persist(); };
+    $('#btnCalibRerun').onclick=()=>{ this.calibReturn='scr-settings'; showScreen('scr-calib'); };
+    $('#btnExport').onclick=()=>{
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(new Blob([JSON.stringify(Save.data,null,1)],{type:'application/json'}));
+      a.download='falling-note-save.json'; a.click(); URL.revokeObjectURL(a.href);
+    };
+    $('#fileImportSave').onchange=async e=>{
+      const f=e.target.files[0]; if(!f) return;
+      try{
+        const j=JSON.parse(await f.text());
+        if(!j.settings) throw 0;
+        localStorage.setItem(SAVE_KEY,JSON.stringify(j)); Save.load();
+        this.applySettings(); this.buildGrid(); Toast.show('Save imported.');
+      }catch(_){ Toast.show('That is not a Falling Note save file.'); }
+      e.target.value='';
+    };
+    $('#btnReset').onclick=()=>{
+      const d=showDlg(`<h2>Reset everything</h2>
+        <p class="tagline">Scores, imports, calibration, settings. Type RESET to confirm.</p>
+        <input id="resetInput" placeholder="RESET" autocomplete="off">
+        <div class="row"><button id="resetGo" class="btn danger" disabled>Wipe it</button>
+        <button id="resetNo" class="btn">Cancel</button></div>`);
+      const inp=d.querySelector('#resetInput'), go=d.querySelector('#resetGo');
+      inp.oninput=()=>go.disabled=inp.value!=='RESET';
+      go.onclick=()=>{ localStorage.removeItem(SAVE_KEY); Save.load(); this.applySettings(); this.buildGrid(); closeDlg(); Toast.show('Fresh slate.'); };
+      d.querySelector('#resetNo').onclick=closeDlg; inp.focus();
+    };
+  },
+};
+
+/* ---------------- global key router ---------------- */
+addEventListener('keydown',e=>{
+  const typing=['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName);
+  if(!$('#game').hidden){ if(Game.handleKey(e,true)) e.preventDefault(); return; }
+  if(!$('#shortcuts').hidden){ if(e.key==='Escape'||e.key==='?') $('#shortcuts').hidden=true; return; }
+  if(currentScreen!=='scr-type' && e.key==='?' && !typing){ $('#shortcuts').hidden=false; $('#btnShortcutsClose').focus(); return; }
+  if(!$('#dlg').hidden){ if(e.key==='Escape') closeDlg(); return; }
+  if(typing){ if(e.key==='Escape') e.target.blur(); return; }
+  switch(currentScreen){
+    case 'scr-type':
+      if(e.key==='Escape'){ TT.skip(); break; }
+      TT.key(e);
+      break;
+    case 'scr-calib':
+      if(e.code==='Space'){ e.preventDefault(); Calib.tap(e); }
+      else if(e.key==='Escape'){ Calib.cancel(); showScreen(Save.data.calib.done?'scr-select':'scr-splash'); }
+      break;
+    case 'scr-freeplay':
+      if(e.key==='Escape'){ FP.stop(); showScreen('scr-splash'); }
+      else if(FP.key(e,true)) e.preventDefault();
+      break;
+    case 'scr-select': {
+      if(e.key==='Escape'){ showScreen('scr-splash'); break; }
+      const cards=$$('#songGrid .card'); if(!cards.length) break;
+      const idx=cards.indexOf(document.activeElement);
+      const cols=Math.max(1,Math.floor($('#songGrid').clientWidth/254));
+      let to=-1;
+      if(e.key==='ArrowRight') to=idx<0?0:Math.min(idx+1,cards.length-1);
+      else if(e.key==='ArrowLeft') to=idx<0?0:Math.max(idx-1,0);
+      else if(e.key==='ArrowDown') to=idx<0?0:Math.min(idx+cols,cards.length-1);
+      else if(e.key==='ArrowUp') to=idx<0?0:Math.max(idx-cols,0);
+      if(to>=0){ e.preventDefault(); cards[to].focus(); }
+      break; }
+    case 'scr-results': if(e.key==='Escape') showScreen('scr-select'); break;
+    case 'scr-settings': if(e.key==='Escape') showScreen(UI.backTo); break;
+    case 'scr-import': if(e.key==='Escape') showScreen(UI.backTo); break;
+  }
+});
+addEventListener('keyup',e=>{
+  if(!$('#game').hidden){ Game.handleKey(e,false); return; }
+  if(currentScreen==='scr-freeplay') FP.key(e,false);
+});
+
+/* ---------------- boot ---------------- */
+function boot(){
+  Save.load();
+  Importer.init(); FP.build();
+  UI.wireSettings(); UI.applySettings(); UI.buildGrid();
+  LayoutMap.detect();
+
+  $('#btnPlay').onclick=()=>{ AE.ensure();
+    if(!Save.data.flags.typingTest) TT.open();
+    else if(!Save.data.calib.done) showScreen('scr-calib');
+    else UI.afterCalib(); };
+  $('#btnTtSkip').onclick=()=>TT.skip();
+  $('#btnFreeplay').onclick=()=>FP.start();
+  $('#btnSelFreeplay').onclick=()=>FP.start();
+  $('#btnImport').onclick=()=>{ UI.backTo='scr-splash'; showScreen('scr-import'); };
+  $('#btnSelImport').onclick=()=>{ UI.backTo='scr-select'; showScreen('scr-import'); };
+  $('#btnSettings').onclick=()=>{ UI.backTo='scr-splash'; UI.applySettings(); showScreen('scr-settings'); };
+  $('#btnSelSettings').onclick=()=>{ UI.backTo='scr-select'; UI.applySettings(); showScreen('scr-settings'); };
+  $('#btnHelp').onclick=()=>{ $('#shortcuts').hidden=false; $('#btnShortcutsClose').focus(); };
+  $('#btnShortcutsClose').onclick=()=>$('#shortcuts').hidden=true;
+  $('#btnSelBack').onclick=()=>showScreen('scr-splash');
+  $('#btnImpBack').onclick=()=>showScreen(UI.backTo);
+  $('#btnSetBack').onclick=()=>showScreen(UI.backTo);
+  $('#btnFpBack').onclick=()=>{ FP.stop(); showScreen('scr-splash'); };
+  $('#btnCalibStart').onclick=()=>Calib.begin();
+  $('#btnCalibSkip').onclick=()=>Calib.skip();
+  $('#btnAgain').onclick=()=>Game.start(Game.song, Game.diffKey,
+    {speed:Game.speed*100, wait:Game.waitMode, strict:Game.strictMode});
+  $('#btnResBack').onclick=()=>showScreen('scr-select');
+  $('#btnResume').onclick=()=>Game.resume();
+  $('#btnRestartP').onclick=()=>Game.restart();
+  $('#btnQuit').onclick=()=>Game.quit();
+
+  showScreen('scr-splash');
+}
+boot();
+</script>
+</body>
+</html>
